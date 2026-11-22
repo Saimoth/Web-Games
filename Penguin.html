@@ -1,1 +1,1099 @@
-//
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#102b48">
+<title>Penguin Plunge</title>
+<style>
+:root{color-scheme:dark;font-family:ui-rounded,"Avenir Next",system-ui,sans-serif;--cream:#fff5dd;--cyan:#9ff1ee;--ink:#10293e}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;overscroll-behavior:none}
+body{background:#122b45;color:var(--cream);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:none}
+button:focus-visible{outline:3px solid #fff;outline-offset:4px}
+[hidden]{display:none!important}
+#game{position:fixed;inset:0;overflow:hidden;background:linear-gradient(#89c9e3 0%,#b6e7e5 33%,#1a6c99 68%,#0b466d 100%);isolation:isolate}
+canvas{display:block;width:100%;height:100%}
+.vignette{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#09284977 0%,transparent 24%,transparent 68%,#071b31a6 100%);transition:background .35s}
+#game.deep .vignette{background:linear-gradient(180deg,#07527877,transparent 28%,transparent 62%,#031931d0)}
+.hud{position:absolute;top:max(15px,calc(env(safe-area-inset-top) + 10px));left:max(15px,env(safe-area-inset-left));right:max(15px,env(safe-area-inset-right));display:flex;align-items:flex-start;justify-content:space-between;gap:8px;pointer-events:none}
+.brand{display:grid;gap:3px;text-shadow:0 2px 9px #0a23369c}
+.brand small,.eyebrow{font-size:.68rem;letter-spacing:.19em;text-transform:uppercase;font-weight:850;color:var(--cyan)}
+.brand strong{font-size:clamp(16px,5.4vw,25px);letter-spacing:-.055em;line-height:1}
+.scores{display:flex;gap:9px;padding:7px 10px;background:#08253bc9;border:1px solid #beecff49;border-radius:14px;box-shadow:0 4px 15px #0f29482b;align-items:center}
+.score{display:grid;justify-items:center;min-width:33px}
+.score span{font-size:1.05rem;font-weight:900;font-variant-numeric:tabular-nums;line-height:1.05}
+.score small{font-size:.59rem;color:#dbf8f8;font-weight:720}
+.score:first-child span{color:#ffdb86}
+.score + .score{border-left:1px solid #caeffc40;padding-left:9px}
+#pause{pointer-events:auto;background:#0c293fc9;border:1px solid #beecff59;border-radius:13px;width:43px;height:43px;padding:0;display:grid;place-items:center;flex-shrink:0}
+#pause::before{content:"";width:12px;height:14px;border-inline:3px solid #fff5dd}
+.right{display:flex;align-items:center;gap:7px}
+.notice{position:absolute;left:50%;top:max(76px,calc(env(safe-area-inset-top) + 65px));transform:translateX(-50%);width:max-content;max-width:calc(100% - 28px);text-align:center;pointer-events:none}
+#zone{display:inline-block;min-width:68px;border-radius:99px;padding:5px 12px;background:#0b2d4cce;border:1px solid #d8f8ff65;color:#e0ffff;font-size:.68rem;font-weight:850;letter-spacing:.11em;text-transform:uppercase}
+#hint{display:block;margin:7px auto 0;color:#fff8e7;font-size:.85rem;font-weight:770;text-shadow:0 1px 6px #0a2748,0 1px 3px #081d30}
+#danger{position:absolute;top:26%;left:50%;transform:translateX(-50%);background:#391939ee;border:1px solid #ffcba9;color:#ffe0ad;padding:6px 12px;border-radius:99px;white-space:nowrap;font-size:.8rem;font-weight:860;pointer-events:none}
+.controls{position:absolute;inset:0;pointer-events:none}
+#stick{position:absolute;left:max(20px,calc(env(safe-area-inset-left) + 12px));bottom:max(27px,calc(env(safe-area-inset-bottom) + 15px));width:clamp(105px,31vw,143px);aspect-ratio:1;background:#11324a82;border:1.5px solid #d4f8ff80;border-radius:50%;pointer-events:auto;box-shadow:inset 0 0 22px #05273e99,0 5px 12px #0a2e5140;touch-action:none;display:grid;place-items:center}
+#stick::before{content:"";position:absolute;inset:13%;border:1px dashed #ddf8ff58;border-radius:50%}
+.knob{width:44%;height:44%;border-radius:50%;background:linear-gradient(145deg,#fff9df,#a3d8e0);box-shadow:0 3px 0 #315f78,0 6px 10px #091e3488;transform:translate(var(--dx,0px),var(--dy,0px));pointer-events:none}
+.actions{position:absolute;right:max(17px,calc(env(safe-area-inset-right) + 10px));bottom:max(27px,calc(env(safe-area-inset-bottom) + 15px));display:flex;align-items:flex-end;gap:9px}
+.action{pointer-events:auto;border-radius:50%;border:1.5px solid #fff4c6;display:grid;align-content:center;justify-items:center;gap:3px;padding:0;width:clamp(72px,23vw,104px);aspect-ratio:1;background:linear-gradient(145deg,#ffe9a5,#ffbf60);color:#292b3c;box-shadow:0 5px 0 #a96541,0 9px 19px #071d3580;font-size:clamp(.65rem,3vw,.87rem);font-weight:950;letter-spacing:.03em}
+.action svg{width:28px;height:25px;fill:none;stroke:currentColor;stroke-width:2.25;stroke-linecap:round;stroke-linejoin:round;pointer-events:none}
+.action:active,.action.held{transform:translateY(3px);box-shadow:0 2px 0 #a96541}
+.action.alt{width:clamp(59px,17vw,78px);margin-bottom:28px;background:#12415ac9;color:#c8fdff;border-color:#a0e5efb0;box-shadow:0 4px 0 #10344a}
+.action.alt svg{width:23px;height:21px}
+.action.alt:disabled{opacity:.48}
+.overlay{position:absolute;inset:0;display:flex;justify-content:center;align-items:flex-end;padding:16px max(16px,env(safe-area-inset-right)) max(17px,calc(env(safe-area-inset-bottom) + 12px)) max(16px,env(safe-area-inset-left));background:linear-gradient(transparent 24%,#09234135 48%,#0b233ac9 100%);overflow:auto;touch-action:pan-y}
+.panel{width:min(100%,410px);padding:20px clamp(17px,5vw,25px) 18px;border-radius:25px;border:1px solid #cfeeff65;background:#0c2841f2;box-shadow:0 10px 46px #09223988}
+h1,h2,p{margin:0}
+h1{font-size:clamp(2.45rem,11vw,3.65rem);letter-spacing:-.087em;line-height:.89;margin:8px 0 10px;font-weight:950}
+h1 em{font-style:normal;color:#ffd47e}
+h2{font-size:2rem;line-height:1;letter-spacing:-.065em;margin:7px 0 10px}
+.panel p{font-size:.9rem;color:#d7ebf1;line-height:1.4}
+.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:13px 0}
+.keys>div{padding:7px 3px;text-align:center;border-radius:9px;background:#163951;font-size:.73rem;color:#effbfc;font-weight:770}
+.keys b{display:block;font-size:.68rem;color:#b1e9e9;margin-bottom:2px}
+.primary,.secondary{display:block;text-align:center;border-radius:13px;padding:11px 10px;width:100%;font-weight:900;font-size:1rem}
+.primary{background:#ffd37d;color:#172b41;border:1px solid #ffebb4;box-shadow:0 3px 0 #b77b45}
+.secondary{background:#153e56;border:1px solid #7bb9cc87;color:#e5faff;margin-top:11px}
+.record{margin-top:10px!important;text-align:center;font-size:.76rem!important}
+#help{align-items:center}
+@media(max-height:550px) and (min-width:560px){.overlay{align-items:center;justify-content:flex-end}.panel{width:min(54vw,425px);padding:12px 19px}.keys{margin:7px 0}h1{font-size:2.6rem}.action{width:75px}.action.alt{width:60px;margin-bottom:12px}#stick{width:105px}}
+@media(max-width:345px){.brand strong{font-size:15px}.brand small{font-size:.54rem}.hud{left:9px;right:9px}}
+</style>
+</head>
+<body>
+<main id="game" aria-label="Penguin Plunge">
+<canvas id="scene" aria-label="3D Antarctic islands"></canvas>
+<div class="vignette"></div>
+<div class="hud">
+<div class="brand"><small>Antarctic adventure</small><strong>Penguin Plunge</strong></div>
+<div class="right">
+<div class="scores" id="scores" hidden aria-label="Fish scores"><div class="score"><span id="carried">0</span><small>Carried</small></div><div class="score"><span id="banked">0</span><small>Banked</small></div></div>
+<button id="pause" aria-label="Pause game" hidden></button>
+</div></div>
+<div class="notice" id="notice" hidden><span id="zone">On the ice</span><span id="hint"></span></div>
+<div id="danger" hidden></div>
+<div class="controls" id="controls" hidden>
+<div id="stick" aria-label="Drag to steer"><div class="knob"></div></div>
+<div class="actions">
+<button class="action alt" id="dive" aria-label="Hold to dive">
+<svg viewBox="0 0 26 24" aria-hidden="true"><path d="M3 6q3-3 6 0t6 0 6 0M8 13l5 5 5-5m-5 5v-8"/></svg> <span>DIVE</span>
+</button>
+<button class="action" id="jump" aria-label="Jump">
+<svg viewBox="0 0 28 26" aria-hidden="true"><path d="M3 21q5 0 7-7t13-8M17 3l6 3-4 6M4 24h7"/></svg> <span>JUMP</span>
+</button>
+</div></div>
+<div class="overlay" id="start">
+<div class="panel">
+<div class="eyebrow">An Antarctic adventure</div>
+<h1>Penguin<br><em>Plunge</em></h1>
+<p>Waddle out, chase a shoal and bring your fish back to the ice. Keep an eye out for seals and orcas!</p>
+<div class="keys"><div><b>Left thumb</b>Steer</div><div><b>Right thumb</b>Jump / leap</div><div><b>Hold Dive</b>Swim deeper</div></div>
+<button class="primary" id="play">Let’s plunge!</button>
+<p class="record" id="record">Best haul · 0 fish</p>
+</div></div>
+<div class="overlay" id="help" hidden>
+<div class="panel">
+<div class="eyebrow">Penguin Plunge</div>
+<h2>Taking a breather</h2>
+<p>Angle toward an ice edge and tap Leap to get out. On a keyboard, use WASD or the arrow keys, Space to jump and Shift to dive.</p>
+<button class="primary" id="resume" style="margin-top:14px">Keep playing</button>
+<button class="secondary" id="sound" aria-pressed="true">Sound on</button>
+<button class="secondary" id="restart">New turn</button>
+</div></div>
+</main>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const canvas = byId('scene');
+const gl = canvas.getContext('webgl', {antialias:true, alpha:true, premultipliedAlpha:false});
+const paint = gl ? null : canvas.getContext('2d', {alpha:false});
+if (!gl && !paint) {
+  byId('play').disabled = true;
+  byId('play').textContent = 'Graphics unavailable';
+  byId('record').textContent = 'Try opening this page directly in Safari.';
+} else {
+  boot();
+}
+
+function boot() {
+  const TAU = Math.PI * 2;
+  const clamp = (x,a,b) => Math.max(a,Math.min(b,x));
+  const mix = (a,b,x) => a+(b-a)*x;
+  const ease = (speed, dt) => 1-Math.exp(-speed*dt);
+  const angleTo = (a,b) => Math.atan2(Math.sin(b-a),Math.cos(b-a));
+  let seed = 91347;
+  function random() {
+    seed = (Math.imul(seed,1664525)+1013904223) >>> 0;
+    return seed/4294967296;
+  }
+  const range = (a,b) => mix(a,b,random());
+  const colour = n => [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255];
+
+  // The collision outline is the same polygon used by the renderer.
+  const ice = [
+    {x:-3.4,z:5.4,rx:7.4,rz:5.1,h:.83},
+    {x:9.8,z:-3.1,rx:4.8,rz:3.6,h:.70},
+    {x:-7.3,z:-10.7,rx:5.2,rz:3.1,h:.76},
+    {x:4.2,z:-14.2,rx:2.6,rz:2.0,h:.63},
+    {x:11.8,z:9.1,rx:2.45,rz:2.25,h:.62},
+    {x:-11.8,z:-.4,rx:1.65,rz:1.5,h:.66}
+  ];
+  for (const [index,island] of ice.entries()) {
+    island.points = Array.from({length:14},(_,i) => {
+      const a = i*TAU/14;
+      const r = 1+.09*Math.sin(i*2.4+index*3)+.035*Math.cos(i*4.9);
+      return [island.x+Math.cos(a)*island.rx*r,island.z+Math.sin(a)*island.rz*r];
+    });
+  }
+  function islandAt(x,z) {
+    for (const island of ice) {
+      if (Math.abs(x-island.x)>island.rx*1.14 || Math.abs(z-island.z)>island.rz*1.14) continue;
+      let inside = false;
+      for (let i=0;i<island.points.length;i++) {
+        const [ax,az] = island.points[i];
+        const [bx,bz] = island.points[(i+1)%island.points.length];
+        if ((az>z)!==(bz>z) && x<(bx-ax)*(z-az)/(bz-az)+ax) inside=!inside;
+      }
+      if (inside) return island;
+    }
+    return null;
+  }
+
+  function shader(type,source) {
+    const s=gl.createShader(type);
+    gl.shaderSource(s,source);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  const vert = `
+    attribute vec3 point;
+    attribute vec3 paint;
+    uniform mat4 vp;
+    varying mediump vec3 world;
+    varying mediump vec3 tint;
+    void main(){ world=point; tint=paint; gl_Position=vp*vec4(point,1.0); }
+  `;
+  function program(fragment) {
+    const p=gl.createProgram();
+    gl.attachShader(p,shader(gl.VERTEX_SHADER,vert));
+    gl.attachShader(p,shader(gl.FRAGMENT_SHADER,fragment));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+    return {p,point:gl.getAttribLocation(p,'point'),paint:gl.getAttribLocation(p,'paint'),
+      vp:gl.getUniformLocation(p,'vp'), clock:gl.getUniformLocation(p,'clock'),
+      deep:gl.getUniformLocation(p,'deep'), eye:gl.getUniformLocation(p,'eye'),
+      ripple:gl.getUniformLocation(p,'ripple')};
+  }
+  const solid = gl && program(`
+    precision mediump float;
+    varying mediump vec3 world;
+    varying mediump vec3 tint;
+    uniform float deep;
+    uniform vec3 eye;
+    void main(){
+      vec3 c=tint;
+      float wet=(1.0-smoothstep(-1.5,.15,world.y))*.63;
+      c=mix(c,c*vec3(.38,.80,.91)+vec3(.005,.14,.20),wet*(1.0-deep*.78));
+      vec3 fog=mix(vec3(.48,.73,.84),vec3(.08,.43,.58),deep);
+      float haze=smoothstep(19.0,70.0,length((world-eye).xz))*.85;
+      gl_FragColor=vec4(mix(c,fog,haze),1.0);
+    }`);
+  const water = gl && program(`
+    precision mediump float;
+    varying mediump vec3 world;
+    uniform vec3 eye;
+    uniform float clock;
+    uniform float deep;
+    uniform vec3 ripple;
+    float shore(vec2 p,vec2 center,vec2 radii) {
+      return 1.0-smoothstep(.84,1.40,length((p-center)/radii));
+    }
+    void main(){
+      vec2 p=world.xz;
+      float a=sin(dot(p,vec2(.62,1.88))+sin(p.x*.73)+clock*1.35);
+      float b=sin(dot(p,vec2(-1.26,1.15))+sin(p.y*.74)-clock*1.12);
+      float c=sin(p.x*.36+p.y*.83+sin(p.x*1.1-p.y*.3)*1.1-clock*.57);
+      float lines=pow(max(0.0,a*.60+b*.40),11.0)*.78+pow(max(0.0,c),25.0)*.19;
+      float shallow=max(max(shore(p,vec2(-3.4,5.4),vec2(7.4,5.1)),shore(p,vec2(9.8,-3.1),vec2(4.8,3.6))),
+                    max(shore(p,vec2(-7.3,-10.7),vec2(5.2,3.1)),shore(p,vec2(4.2,-14.2),vec2(2.6,2.0))));
+      shallow=max(shallow,shore(p,vec2(11.8,9.1),vec2(2.45,2.25)));
+      float marble=sin(p.x*.24+p.y*.35+sin(p.x*.18-p.y*.64))*.06;
+      vec3 surface=mix(vec3(.038,.32,.52),vec3(.09,.67,.72),shallow*.75+marble);
+      surface+=vec3(.16,.36,.43)*lines;
+      float caustic=pow(max(0.0,sin(p.x*1.5+a+clock*.25)*sin(p.y*1.4+b)),5.0);
+      vec3 below=mix(vec3(.028,.24,.42),vec3(.075,.53,.60),shallow*.82)+vec3(.12,.25,.30)*(caustic*.23+marble);
+      float ring=1.0-smoothstep(.025,.085,abs(length(p-ripple.xy)-.72-mod(clock*1.35,.77)));
+      surface+=vec3(.23,.48,.50)*ring*ripple.z*.40;
+      vec3 base=mix(surface,below,deep);
+      vec3 far=mix(vec3(.44,.73,.85),vec3(.06,.35,.54),deep);
+      gl_FragColor=vec4(mix(base,far,smoothstep(17.0,76.0,length(p-eye.xz))*.95),1.0);
+    }`);
+  if (gl) {
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.clearColor(0,0,0,0);
+  }
+
+  class Batch {
+    constructor(capacity=24000) {
+      this.vertices=new Float32Array(capacity*6);
+      this.count=0;
+      this.buffer=gl?.createBuffer();
+    }
+    reset() { this.count=0; }
+    push(x,y,z,r,g,b) {
+      const start=this.count*6;
+      if (start>=this.vertices.length) {
+        const next=new Float32Array(this.vertices.length*2);
+        next.set(this.vertices);
+        this.vertices=next;
+      }
+      const v=this.vertices;
+      v[start]=x; v[start+1]=y; v[start+2]=z;
+      v[start+3]=r; v[start+4]=g; v[start+5]=b;
+      this.count++;
+    }
+    triangle(a,b,c,tint,shade=1) {
+      const r=tint[0]*shade,g=tint[1]*shade,bv=tint[2]*shade;
+      this.push(...a,r,g,bv); this.push(...b,r,g,bv); this.push(...c,r,g,bv);
+    }
+    upload(mode) {
+      if (!gl) return;
+      gl.bindBuffer(gl.ARRAY_BUFFER,this.buffer);
+      gl.bufferData(gl.ARRAY_BUFFER,this.vertices.subarray(0,this.count*6),mode);
+    }
+    draw(s,m,t,depth,eye,ripple) {
+      gl.useProgram(s.p);
+      gl.uniformMatrix4fv(s.vp,false,m);
+      gl.uniform1f(s.clock,t%600);
+      gl.uniform1f(s.deep,depth);
+      gl.uniform3fv(s.eye,eye);
+      gl.uniform3fv(s.ripple,ripple);
+      gl.bindBuffer(gl.ARRAY_BUFFER,this.buffer);
+      gl.enableVertexAttribArray(s.point);
+      gl.vertexAttribPointer(s.point,3,gl.FLOAT,false,24,0);
+      if (s.paint>=0) {
+        gl.enableVertexAttribArray(s.paint);
+        gl.vertexAttribPointer(s.paint,3,gl.FLOAT,false,24,12);
+      }
+      gl.drawArrays(gl.TRIANGLES,0,this.count);
+    }
+  }
+
+  const seaMesh=new Batch(6), scenery=new Batch(), moving=new Batch();
+  const seaColour=colour(0x167999);
+  const corners=[[-125,-.08,-125],[125,-.08,-125],[125,-.08,125],[-125,-.08,125]];
+  seaMesh.triangle(corners[0],corners[1],corners[2],seaColour);
+  seaMesh.triangle(corners[0],corners[2],corners[3],seaColour);
+  seaMesh.upload(gl?.STATIC_DRAW);
+
+  function matrix(eye,focus,aspect) {
+    const normalise = v => {const len=Math.hypot(...v);return v.map(x=>x/len);};
+    const cross = (a,b) => [a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+    const dot = (a,b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+    const z=normalise(eye.map((a,i)=>a-focus[i]));
+    const x=normalise(cross([0,1,0],z)), y=cross(z,x);
+    const f=1/Math.tan(.48), fx=f/aspect, k=-1.003, shift=-.4;
+    return new Float32Array([
+      x[0]*fx,y[0]*f,z[0]*k,-z[0],
+      x[1]*fx,y[1]*f,z[1]*k,-z[1],
+      x[2]*fx,y[2]*f,z[2]*k,-z[2],
+      -dot(x,eye)*fx,-dot(y,eye)*f,-dot(z,eye)*k+shift,dot(z,eye)
+    ]);
+  }
+  const palette={
+    snow:colour(0xebf9f7), cream:colour(0xfff4d4), blue:colour(0x102438),
+    dark:colour(0x101b30), black:colour(0x070e20), feet:colour(0xf9a444),
+    beak:colour(0xffbc54), seals:colour(0x7b849e), sealBase:colour(0xb2b8ca),
+    sealSpot:colour(0x485970), orca:colour(0x131f39), white:colour(0xe6fbf5),
+    fishEye:colour(0x0e243c), shadow:colour(0xc2e2ed), foam:colour(0xbff9f7)
+  };
+
+  function faceted(triangles) {
+    return triangles.map(([a,b,c]) => {
+      const u=b.map((n,i)=>n-a[i]), v=c.map((n,i)=>n-a[i]);
+      let nx=u[1]*v[2]-u[2]*v[1],ny=u[2]*v[0]-u[0]*v[2],nz=u[0]*v[1]-u[1]*v[0];
+      if (nx*(a[0]+b[0]+c[0])+ny*(a[1]+b[1]+c[1])+nz*(a[2]+b[2]+c[2])<0) {
+        nx=-nx;ny=-ny;nz=-nz;
+      }
+      const len=Math.hypot(nx,ny,nz)||1;
+      return [a,b,c,.80+.24*clamp((-.38*nx+.88*ny+.28*nz)/len,-.72,1)];
+    });
+  }
+  function sphere(sides,rings) {
+    const row=j=>Array.from({length:sides},(_,i)=>{
+      const lat=j*Math.PI/rings, lon=i*TAU/sides;
+      return [Math.sin(lat)*Math.cos(lon),Math.cos(lat),Math.sin(lat)*Math.sin(lon)];
+    });
+    let above=row(0);
+    const faces=[];
+    for (let j=1;j<=rings;j++) {
+      const below=row(j);
+      for (let i=0;i<sides;i++) {
+        const next=(i+1)%sides;
+        if (j>1) faces.push([above[i],below[i],above[next]]);
+        if (j<rings) faces.push([above[next],below[i],below[next]]);
+      }
+      above=below;
+    }
+    return faceted(faces);
+  }
+  const orb=gl?sphere(9,6):sphere(7,4), oval=gl?sphere(7,4):sphere(6,3), tiny=gl?sphere(5,3):sphere(4,2);
+  function piece(batch,actor,mesh,tint,ox,oy,oz,sx,sy,sz,tilt=0) {
+    const cs=actor.cs,sn=actor.sn, cp=actor.cp,sp=actor.sp;
+    const ct=Math.cos(tilt),st=Math.sin(tilt);
+    for (const [a,b,c,shade] of mesh) {
+      const r=tint[0]*shade,g=tint[1]*shade,bl=tint[2]*shade;
+      for (const v of [a,b,c]) {
+        const px=v[0]*sx, py=v[1]*sy;
+        const lx=ox+px*ct-py*st, ly=oy+px*st+py*ct, lz=oz+v[2]*sz;
+        const y=ly*cp-lz*sp,z=ly*sp+lz*cp;
+        batch.push(actor.x+lx*cs+z*sn,actor.y+y,actor.z+z*cs-lx*sn,r,g,bl);
+      }
+    }
+  }
+  function pose(x,y,z,heading=0,pitch=0) {
+    return {x,y,z,cs:Math.cos(heading),sn:Math.sin(heading),cp:Math.cos(pitch),sp:Math.sin(pitch)};
+  }
+  function poly(batch,actor,tint,a,b,c,shade=1) {
+    const {x,y,z,cs,sn,cp,sp}=actor;
+    const r=tint[0]*shade,g=tint[1]*shade,bl=tint[2]*shade;
+    for (const [lx,ly,lz] of [a,b,c]) {
+      const dz=ly*sp+lz*cp;
+      batch.push(x+lx*cs+dz*sn,y+ly*cp-lz*sp,z+dz*cs-lx*sn,r,g,bl);
+    }
+  }
+  function disc(batch,x,y,z,rx,rz,tint) {
+    const centre=[x,y,z];
+    function rim(a) {return [x+Math.cos(a)*rx,y,z+Math.sin(a)*rz];}
+    for (let i=0;i<12;i++) batch.triangle(centre,rim(i*TAU/12),rim((i+1)*TAU/12),tint);
+  }
+
+  function buildScenery() {
+    const tops=[0xe6f6f6,0xeefafb,0xdcedf5,0xf2faf7,0xd8eef3].map(colour);
+    const upper=[0x8accdf,0x75bad7,0xa4dfec,0x6eafc9].map(colour);
+    const lower=[0x4899ba,0x58adcb,0x3c8cb0,0x4780ac].map(colour);
+    const rock=[0x96cddd,0xb0e2e7,0x75b4d0].map(colour);
+    for (const [j,island] of ice.entries()) {
+      const {x,z,h,points}=island;
+      const centre=[x,h,z];
+      const rings=[[1,h],[1.045,.16],[.97,-1.35]].map(([s,y],row)=>
+        points.map(([px,pz],i)=>[x+(px-x)*s,y+(row ? Math.sin(i*3.9)*.18 : 0),z+(pz-z)*s]));
+      const inset=points.map(([px,pz])=>[mix(x,px,.65),h,mix(z,pz,.65)]);
+      for (let i=0;i<points.length;i++) {
+        const k=(i+1)%points.length;
+        scenery.triangle(centre,inset[i],inset[k],tops[(i*3+j)%5]);
+        scenery.triangle(inset[i],rings[0][i],inset[k],tops[(i+j+1)%5]);
+        scenery.triangle(rings[0][i],rings[0][k],inset[k],tops[(i+j+3)%5]);
+        for (let row=0;row<2;row++) {
+          const set=row===0?upper:lower;
+          const a=rings[row],b=rings[row+1];
+          scenery.triangle(a[i],b[i],a[k],set[(i+j)%4]);
+          scenery.triangle(a[k],b[i],b[k],set[(i*3+j+2)%4]);
+        }
+      }
+      for (let i=0;i<(j===0 ? 29 : 14);i++) {
+        const a=range(0,TAU),radius=range(.48,.90);
+        const px=x+Math.cos(a)*island.rx*radius,pz=z+Math.sin(a)*island.rz*radius;
+        if (islandAt(px,pz)!==island || Math.hypot(px-.25,pz-4)<1.9) continue;
+        const size=range(.11,.44);
+        disc(scenery,px,h+.015,pz,size*1.28,size*.83,palette.shadow);
+        const p=pose(px,h+size*.28,pz,range(0,TAU));
+        piece(scenery,p,tiny,rock[i%3],0,0,0,size,size*.65,size*.77);
+        if (i%4===0) piece(scenery,p,tiny,palette.snow,0,size*.25,0,size*.70,size*.55,size*.61);
+      }
+    }
+    // Snowy peaks along the northern skyline.
+    const glacier=[0xbfe5ed,0x8ebed7,0xe1f1f3,0xa0cee2].map(colour);
+    for (let i=0;i<21;i++) {
+      const x=-62+i*6.3,z=range(-62,-44), w=range(3,8),h=range(3,12);
+      const a=[x-w,-1,z],b=[x+w,-1,z+2],c=[x+w*.5,-1,z-5],d=[x-w*.58,-1,z-7];
+      const peak=[x+range(-2,2),h,z-2];
+      scenery.triangle(a,b,peak,glacier[i%4]);
+      scenery.triangle(b,c,peak,glacier[(i+1)%4]);
+      scenery.triangle(c,d,peak,glacier[(i+2)%4]);
+      scenery.triangle(d,a,peak,glacier[(i+3)%4]);
+    }
+    scenery.upload(gl?.STATIC_DRAW);
+  }
+  buildScenery();
+
+  const fishPalette=[0xfbca70,0x6ae5d5,0xff916f,0xa4c8fa].map(colour);
+  const fishBellies=[0xffecc4,0xc4fbec,0xffd5bd,0xd8f2ff].map(colour);
+  function drawPenguin(t) {
+    const {x,y,z,heading,pitch,state,pace}=player;
+    if (player.safe>0 && player.safe<1.4 && Math.floor(t*12)%3===0) return;
+    const swimming=state==='water', walking=state==='land';
+    const step=walking ? Math.sin(t*14)*pace : 0;
+    const flap=swimming ? .19*Math.sin(t*14) : .12*step;
+    const lift=walking ? Math.abs(step)*.048 : 0;
+    const actor=pose(x,y+.64+lift-(swimming ? .34 : 0),z,heading,pitch);
+    const put=(...args)=>piece(moving,actor,...args);
+    put(orb,palette.blue,0,-.05,-.035,.43,.54,.35);
+    put(orb,palette.cream,0,-.075,.16,.34,.455,.23);
+    put(orb,palette.dark,0,.46,.055,.365,.325,.324);
+    for (const side of [-1,1]) {
+      put(oval,palette.cream,.142*side,.447,.249,.163,.178,.122);
+      put(tiny,palette.black,side*.151,.489,.347,.051,.061,.038);
+      put(tiny,palette.white,side*.158,.512,.375,.017,.019,.013);
+      put(oval,palette.blue,.401*side,-.087,swimming ? -.23 : -.01,.111,.317,.137,side*(.37+flap));
+      put(oval,palette.feet,.179*side,-.56+Math.max(0,step*side)*.045,.164+step*side*.095,.152,.088,.215);
+    }
+    const bill=palette.beak;
+    const l=[-.091,.387,.341],r=[.091,.387,.341],top=[0,.438,.359],front=[0,.345,.555], bottom=[0,.322,.338];
+    poly(moving,actor,bill,l,top,front);
+    poly(moving,actor,bill,top,r,front,.93);
+    poly(moving,actor,bill,r,bottom,front,.75);
+    poly(moving,actor,bill,bottom,l,front,.79);
+  }
+  function drawFish(f,t) {
+    const p=pose(f.x,f.y+Math.sin(t*6+f.phase)*.025,f.z,f.heading);
+    const fishTint=fishPalette[f.tint], belly=fishBellies[f.tint];
+    const wave=Math.sin(t*16+f.phase)*.075;
+    piece(moving,p,oval,fishTint,0,0,.04,.107,.163,.335);
+    piece(moving,p,tiny,belly,0,-.054,.089,.093,.113,.228);
+    for (const side of [-1,1]) {
+      piece(moving,p,tiny,palette.fishEye,.083*side,.045,.228,.026,.036,.033);
+    }
+    poly(moving,p,fishTint,[0,0,-.20],[wave,.20,-.45],[wave,0,-.37],.93);
+    poly(moving,p,fishTint,[0,0,-.20],[wave,0,-.37],[wave,-.18,-.45],.8);
+    poly(moving,p,belly,[0,.08,-.18],[0,.243,-.20],[0,.13,.02],.87);
+  }
+  function drawHunter(h,t) {
+    const p=pose(h.x,h.y+Math.sin(t*2+h.phase)*.115,h.z,h.heading);
+    const put=(...args)=>piece(moving,p,...args);
+    const seal=h.kind==='seal';
+    const base=seal ? palette.seals : palette.orca;
+    if (seal) {
+      put(orb,base,0,0,0,.50,.40,1.35);
+      put(oval,palette.sealBase,0,-.13,.27,.44,.29,1.04);
+      put(orb,base,0,.04,1.02,.42,.36,.58);
+      put(oval,palette.sealBase,0,-.10,1.30,.30,.22,.37);
+      put(tiny,palette.dark,0,.02,1.62,.15,.087,.095);
+      for (const side of [-1,1]) {
+        put(tiny,palette.dark,side*.289,.202,1.21,.087,.076,.089);
+        put(tiny,palette.white,side*.31,.23,1.254,.025,.025,.022);
+        put(oval,base,side*.50,-.16,-.13,.58,.115,.27,side*-.26);
+        put(oval,base,side*.22,-.10,-1.28,.26,.094,.44,side*.12);
+        for (let i=0;i<5;i++) {
+          const z=-.76+i*.32;
+          put(tiny,palette.sealSpot,side*(.31+.07*Math.sin(i*2)),.29+.04*Math.cos(i),z,.087,.053,.109);
+        }
+      }
+    } else {
+      put(orb,base,0,0,0,.64,.58,1.88);
+      put(oval,palette.white,0,-.28,.40,.53,.31,1.23);
+      put(oval,base,0,.11,1.14,.53,.43,.66);
+      put(oval,base,0,-.078,-1.35,.31,.25,.83);
+      for (const side of [-1,1]) {
+        put(oval,palette.white,side*.47,.12,1.01,.106,.14,.315);
+        put(oval,base,side*.57,-.26,.25,.59,.134,.35,side*-.28);
+        put(oval,base,side*.40,-.10,-1.94,.48,.09,.32,side*.06);
+      }
+      poly(moving,p,base,[0,.30,.44],[0,1.32,-.40],[0,.38,-.63]);
+      poly(moving,p,base,[-.12,.45,.26],[0,1.32,-.40],[.12,.45,.26],.87);
+    }
+  }
+
+  const fish=[], hunters=[], particles=[];
+  const player={x:.25,y:ice[0].h,z:4,heading:0,pitch:0,state:'land',pace:0,vy:0,vx:0,vz:0,boost:0,safe:0};
+  const camera={x:player.x,z:player.z};
+  let carried=0,banked=0,best=0,depth=0,phase='title',clock=0,notice='',noticeUntil=0;
+  let lastZone='', lastWarning='', lastHint='';
+  const inputs={pointer:null,x:0,z:0,dive:false,jump:false,keys:new Set()};
+  const prefs={get(key){try{return localStorage.getItem(key);}catch{return null;}},
+    set(key,value){try{localStorage.setItem(key,value);}catch{}}};
+  best=Math.max(0,Number(prefs.get('penguin-plunge-best'))||0);
+  let soundEnabled=prefs.get('penguin-plunge-sound')!=='off';
+  let audio;
+  const record=byId('record');
+  function showScore() {
+    byId('carried').textContent=carried;
+    byId('banked').textContent=banked;
+    record.textContent='Best haul · '+best+' fish';
+  }
+  function message(s,seconds=2.6) {
+    notice=s;
+    noticeUntil=clock+seconds;
+  }
+  function awakeAudio() {
+    if (!soundEnabled) return;
+    try {
+      const Context=window.AudioContext || window.webkitAudioContext;
+      if (!audio && Context) audio=new Context();
+      if (audio?.state==='suspended') audio.resume().catch(()=>{});
+    } catch {}
+  }
+  function chirp(name) {
+    if (!soundEnabled || audio?.state!=='running') return;
+    const settings={jump:[280,530,.13],splash:[207,85,.15],catch:[480,830,.14],bank:[540,980,.20],bump:[180,94,.21]};
+    const [from,to,length]=settings[name];
+    const start=audio.currentTime,osc=audio.createOscillator(),gain=audio.createGain();
+    osc.type='sine';
+    osc.frequency.setValueAtTime(from,start);
+    osc.frequency.exponentialRampToValueAtTime(to,start+length);
+    gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(.08,start+.012);
+    gain.gain.exponentialRampToValueAtTime(.001,start+length);
+    osc.connect(gain);gain.connect(audio.destination);osc.start(start);osc.stop(start+length);
+  }
+  function shorePoint(min,max) {
+    for (let i=0;i<45;i++) {
+      const a=range(0,TAU),r=range(min,max);
+      const x=Math.cos(a)*r-1,z=Math.sin(a)*r*.87+.3;
+      if (!islandAt(x,z)) return [x,z];
+    }
+    return [1,-4];
+  }
+  function seedAnimals() {
+    fish.length=0;hunters.length=0;particles.length=0;
+    const shoals=[[.4,-1.1],[3.4,-3.6],[6.2,5.2],[-6.7,-3.8],[-1.3,-8.2],[13,2.6],[1.7,13.3],[-10.3,11.5]];
+    for (const [group,[sx,sz]] of shoals.entries()) {
+      for (let i=0;i<5;i++) {
+        let x=sx+range(-1.3,1.3),z=sz+range(-1.3,1.3);
+        if (islandAt(x,z)) [x,z]=shorePoint(8,19);
+        const dive=(i===4 || group>=3 && i===3);
+        const y=dive ? range(-2.5,-1.65) : range(-.74,-.26);
+        fish.push({x,z,y,baseY:y,heading:range(0,TAU),phase:range(0,TAU),tint:dive?0:group%4,
+          speed:range(1.16,1.92),homeX:x,homeZ:z,hiddenUntil:0,deep:dive});
+      }
+    }
+    const patrols=[
+      ['seal',7.2,7.7,7.1,7,1.2],
+      ['seal',-5.1,-4.8,-6.5,-4.6,2.8],
+      ['orca',-1.7,-12.2,-.3,-9.4,.3],
+      ['orca',8.2,14.8,7,13.5,4.8]
+    ];
+    for (const [kind,x,z,homeX,homeZ,offset] of patrols) {
+      hunters.push({kind,x,z,homeX,homeZ,y:kind==='seal'?-.42:-.59,heading:offset,
+        phase:offset,time:0,mode:'patrol'});
+    }
+  }
+  seedAnimals();
+  showScore();
+
+  function trail(x,y,z,count,kind) {
+    for (let i=0;i<count;i++) {
+      const life=range(.25,.67);
+      particles.push({x:x+range(-.28,.28),y:y+range(-.15,.16),z:z+range(-.25,.25),dy:range(.2,1.15),
+        dx:range(-1.2,1.2),dz:range(-1.2,1.2),life,max:life,kind});
+    }
+  }
+  function resetPlayer() {
+    Object.assign(player,{x:.25,y:ice[0].h,z:4,heading:0,pitch:0,state:'land',
+      pace:0,vy:0,vx:0,vz:0,boost:0,safe:2.2});
+  }
+  function stash() {
+    if (!carried) return;
+    banked+=carried;
+    message('+'+carried+' fish safely banked!');
+    carried=0;
+    if (banked>best) {
+      best=banked;
+      prefs.set('penguin-plunge-best',String(best));
+    }
+    showScore();
+    chirp('bank');
+    trail(player.x,player.y+.52,player.z,12,'gold');
+  }
+  function land(island) {
+    player.y=island.h;
+    player.vy=0;
+    player.state='land';
+    player.boost=0;
+    stash();
+  }
+  function splash() {
+    player.state='water';
+    player.y=-.17;
+    player.vy=0;
+    player.boost=0;
+    trail(player.x,.12,player.z,15,'foam');
+    chirp('splash');
+  }
+  function getSteering() {
+    const held=inputs.keys;
+    const x=inputs.x+Number(held.has('arrowright')||held.has('d'))-Number(held.has('arrowleft')||held.has('a'));
+    const z=inputs.z+Number(held.has('arrowdown')||held.has('s'))-Number(held.has('arrowup')||held.has('w'));
+    const length=Math.max(1,Math.hypot(x,z));
+    return [x/length,z/length];
+  }
+  function updatePlayer(dt) {
+    const p=player;
+    const [ix,iz]=getSteering();
+    const intent=Math.hypot(ix,iz);
+    const diving=inputs.dive||inputs.keys.has('shift');
+    p.safe=Math.max(0,p.safe-dt);
+    p.boost=Math.max(0,p.boost-dt);
+    if (intent>.055) p.heading+=angleTo(p.heading,Math.atan2(ix,iz))*ease(14,dt);
+    const jumping=inputs.jump;
+    inputs.jump=false;
+    if (jumping && (p.state==='land' || p.state==='water')) {
+      const fromWater=p.state==='water';
+      p.state='air';
+      p.vy=fromWater?6.8:5.5;
+      if (fromWater) {
+        p.y=Math.max(p.y,-.20);
+        trail(p.x,0,p.z,10,'foam');
+      }
+      p.boost=fromWater?.65:.27;
+      if (intent<.10) {
+        const push=fromWater?6.5:3.9;
+        p.vx=Math.sin(p.heading)*push;p.vz=Math.cos(p.heading)*push;
+      } else if (fromWater) {
+        p.vx=ix*7.0;p.vz=iz*7.0;
+      }
+      chirp('jump');
+    }
+
+    const swimming=p.state==='water';
+    const speed=swimming?(diving?5.9:5.36):p.boost>0?7.7:4.65;
+    const coast=p.state==='air' && p.boost>0 && intent<.10;
+    if (!coast) {
+      p.vx=mix(p.vx,ix*speed,ease(swimming?8:12,dt));
+      p.vz=mix(p.vz,iz*speed,ease(swimming?8:12,dt));
+    }
+    const nx=clamp(p.x+p.vx*dt,-21,21);
+    const nz=clamp(p.z+p.vz*dt,-20,20);
+    if (swimming) {
+      if (!islandAt(nx,nz)) {p.x=nx;p.z=nz;}
+      else if (!islandAt(nx,p.z)) p.x=nx;
+      else if (!islandAt(p.x,nz)) p.z=nz;
+      p.y=mix(p.y,diving?-1.96:-.24,ease(5.4,dt));
+      if (intent>.2 && random()<dt*13) trail(p.x,p.y+.12,p.z,1,'foam');
+    } else {
+      const island=islandAt(nx,nz);
+      if (p.state==='land') {
+        p.x=nx;p.z=nz;
+        if (island) p.y=island.h;
+        else {p.state='air';p.vy=0;}
+      } else {
+        const prevY=p.y;
+        p.vy-=12.8*dt;
+        const nextY=p.y+p.vy*dt;
+        if (island && nextY<island.h && prevY<island.h &&
+            !islandAt(p.x,p.z) && nextY<island.h-.16) {
+          // Let a leap rise alongside the cliff before crossing the ledge.
+        } else {
+          p.x=nx;p.z=nz;
+        }
+        p.y=nextY;
+        if (p.vy<=0) {
+          const underneath=islandAt(p.x,p.z);
+          if (underneath && p.y<=underneath.h) land(underneath);
+          else if (p.y<=-.03) splash();
+        }
+      }
+    }
+    const target=p.state==='water' ? 1.24+(diving?.30:0) : p.state==='air' ? clamp(.10+.10*intent,0,.34) : .02;
+    p.pitch=mix(p.pitch,target,ease(9,dt));
+    p.pace=mix(p.pace,Math.min(Math.hypot(p.vx,p.vz)/5.3,1),ease(11,dt));
+    depth=mix(depth,p.state==='water'?clamp((-p.y-.35)/1.38,0,1):0,ease(4,dt));
+  }
+
+  function updateFish(dt) {
+    const p=player;
+    for (const f of fish) {
+      if (f.hiddenUntil>clock) continue;
+      if (f.hiddenUntil) {
+        [f.x,f.z]=[f.homeX,f.homeZ];
+        f.hiddenUntil=0;
+      }
+      const d=Math.hypot(f.x-p.x,f.z-p.z);
+      const fleeing=p.state==='water' && d<1.65 && Math.abs(f.y-p.y)<.82;
+      let speed=f.speed;
+      let turn=Math.sin(clock*1.21+f.phase)*1.56;
+      if (fleeing) {
+        const away=Math.atan2(f.x-p.x,f.z-p.z)+Math.sin(clock*3+f.phase)*.36;
+        turn=clamp(angleTo(f.heading,away)*4.5,-4.8,4.8);
+        speed+=1.72;
+      } else if (Math.hypot(f.x-f.homeX,f.z-f.homeZ)>3.6) {
+        turn=clamp(angleTo(f.heading,Math.atan2(f.homeX-f.x,f.homeZ-f.z))*2.8,-3.8,3.8);
+      }
+      const next=f.heading+turn*dt;
+      const sx=Math.sin(next),sz=Math.cos(next);
+      const nx=f.x+sx*speed*dt,nz=f.z+sz*speed*dt;
+      if (islandAt(f.x+sx*.52,f.z+sz*.52) || Math.abs(nx)>20.8 || Math.abs(nz)>20.8) {
+        f.heading+=dt*5.6;
+      } else {
+        f.heading=next; f.x=nx; f.z=nz;
+      }
+      f.y=f.baseY+Math.sin(clock*3+f.phase)*.18;
+      if (p.state==='water' && d<.64 && Math.abs(f.y-p.y)<.78) {
+        f.hiddenUntil=clock+range(6,11);
+        carried++;
+        showScore();
+        chirp('catch');
+        trail(f.x,f.y,f.z,8,'gold');
+        if (carried===1) message('Fish caught! Leap onto ice to bank it.');
+      }
+    }
+  }
+
+  function bump(h) {
+    const lost=Math.min(carried,h.kind==='orca'?2:1);
+    carried-=lost;
+    showScore();
+    const name=h.kind==='orca'?'Orca':'Leopard seal';
+    chirp('bump');
+    trail(player.x,.11,player.z,16,'foam');
+    const closest=ice.reduce((a,b)=>Math.hypot(b.x-player.x,b.z-player.z)<Math.hypot(a.x-player.x,a.z-player.z)?b:a);
+    resetPlayer();
+    player.x=closest.x;player.z=closest.z;player.y=closest.h;
+    camera.x=player.x;camera.z=player.z;
+    stash();
+    message(lost ? name+' startled you! '+lost+' fish slipped away.' : name+' startled you! Back on the ice.',3.5);
+    h.mode='patrol';h.time=0;
+  }
+  function updateHunters(dt) {
+    const p=player;
+    let warning='';
+    for (const h of hunters) {
+      const seal=h.kind==='seal';
+      const d=Math.hypot(p.x-h.x,p.z-h.z);
+      h.time-=dt;
+      if (h.mode==='patrol' && p.state==='water' && p.safe<=0 && d<(seal?4.4:5.6)) {
+        h.mode='watch';
+        h.time=seal?.74:1.10;
+      }
+      if (h.mode!=='patrol' && (p.state==='land' || d>11 || p.safe>0 || h.mode==='chase' && h.time<=0)) {
+        h.mode='patrol';
+      }
+      if (h.mode==='watch' && h.time<=0) {h.mode='chase';h.time=4;}
+      const active=h.mode!=='patrol';
+      const a=clock*.32+h.phase;
+      const tx=active?p.x:h.homeX+Math.sin(a)*3.0;
+      const tz=active?p.z:h.homeZ+Math.cos(a)*2.4;
+      const desired=Math.atan2(tx-h.x,tz-h.z);
+      let direction=h.heading+angleTo(h.heading,desired)*ease(active?3.0:1.7,dt);
+      const look=seal?1.05:1.5;
+      if (islandAt(h.x+Math.sin(direction)*look,h.z+Math.cos(direction)*look)) direction=h.heading+dt*2.8;
+      h.heading=direction;
+      const speed=h.mode==='chase'?(seal?4.55:5.20):h.mode==='watch'?1.2:2.05;
+      const nx=clamp(h.x+Math.sin(direction)*speed*dt,-21,21);
+      const nz=clamp(h.z+Math.cos(direction)*speed*dt,-21,21);
+      if (!islandAt(nx,nz)) {h.x=nx;h.z=nz;}
+      const targetY=active?clamp(p.y+.04,-1.74,-.32):seal?-.38:-.47;
+      h.y=mix(h.y,targetY,ease(2.9,dt));
+      if (active && (h.kind==='orca' || !warning)) warning=seal?'Leopard seal nearby!':'Orca nearby!';
+      const contact=Math.hypot(p.x-h.x-Math.sin(h.heading)*(seal?.44:.77),p.z-h.z-Math.cos(h.heading)*(seal?.44:.77));
+      if (h.mode==='chase' && p.state==='water' && !p.safe && contact<(seal?.82:1.02) && Math.abs(h.y-p.y)<.77) {
+        bump(h);
+        warning='';
+        break;
+      }
+    }
+    return warning;
+  }
+
+  function updateHUD(warning) {
+    const p=player;
+    const wet=p.state==='water';
+    const zone=wet?(depth>.36?'Underwater':'Swimming'):p.state==='air'?'Midair':'On the ice';
+    const help=clock<noticeUntil?notice:wet
+      ? carried ? 'Swim towards ice and tap Leap.' : 'Swim through fish to catch them.'
+      : 'Jump in or waddle over the edge.';
+    if (lastZone!==zone) {
+      byId('zone').textContent=zone;
+      byId('jump').lastElementChild.textContent=wet?'LEAP':'JUMP';
+      byId('jump').setAttribute('aria-label',wet?'Leap out of the water':'Jump');
+      byId('dive').disabled=p.state==='land';
+      lastZone=zone;
+    }
+    if (lastHint!==help) {byId('hint').textContent=help;lastHint=help;}
+    if (lastWarning!==warning) {
+      byId('danger').textContent=warning;
+      byId('danger').hidden=!warning;
+      lastWarning=warning;
+    }
+    byId('game').classList.toggle('deep',depth>.33);
+  }
+  let needsRender=true;
+  function resize() {
+    needsRender=true;
+    const ratio=Math.min(window.devicePixelRatio||1,gl?1.65:1.10,Math.sqrt(1150000/Math.max(1,canvas.clientWidth*canvas.clientHeight)));
+    const w=Math.max(1,Math.round(canvas.clientWidth*ratio)), h=Math.max(1,Math.round(canvas.clientHeight*ratio));
+    if (canvas.width!==w||canvas.height!==h) {canvas.width=w;canvas.height=h;}
+    gl?.viewport(0,0,w,h);
+  }
+  window.addEventListener('resize',resize,{passive:true});
+  resize();
+
+  function render(dt) {
+    const p=player;
+    const [ix,iz]=getSteering();
+    camera.x=mix(camera.x,p.x+ix*.74,ease(5.8,dt));
+    camera.z=mix(camera.z,p.z+iz*.69,ease(5.8,dt));
+    const aspect=canvas.width/canvas.height;
+    const portrait=Math.min(1,aspect/.60), pull=1+(1-portrait)*.67;
+    const eye=[camera.x,9.2*pull-depth*.86,camera.z+10.9*pull];
+    const focus=[camera.x,-.13-depth*.60,camera.z+1.42*pull];
+    const m=matrix(eye,focus,aspect);
+
+    moving.reset();
+
+    const under=islandAt(p.x,p.z);
+    if (under && p.y>=under.h-.09) {
+      const scale=1/(1+Math.max(0,p.y-under.h)*.65);
+      disc(moving,p.x,under.h+.021,p.z,.46*scale,.36*scale,palette.shadow);
+    }
+    for (const f of fish) {
+      if (f.hiddenUntil || Math.abs(f.x-camera.x)>(gl?17:9) || Math.abs(f.z-camera.z)>(gl?19:14)) continue;
+      drawFish(f,clock);
+    }
+    for (const h of hunters) {
+      if (Math.abs(h.x-camera.x)>21 || Math.abs(h.z-camera.z)>23) continue;
+      drawHunter(h,clock);
+    }
+    drawPenguin(clock);
+    for (const part of particles) {
+      const size=(part.kind==='gold'?.068:.064)*Math.sqrt(part.life/part.max);
+      const tint=part.kind==='gold'?palette.beak:palette.foam;
+      piece(moving,pose(part.x,part.y,part.z),tiny,tint,0,0,0,size,size,size);
+    }
+    if (gl) {
+      gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      const ripple=[p.x,p.z,p.state==='water'?.6+p.pace*.4:0];
+      gl.depthMask(false);
+      seaMesh.draw(water,m,clock,depth,eye,ripple);
+      gl.depthMask(true);
+      scenery.draw(solid,m,clock,depth,eye,ripple);
+      moving.upload(gl.DYNAMIC_DRAW);
+      moving.draw(solid,m,clock,depth,eye,ripple);
+    } else {
+      renderSoftware(m,eye);
+    }
+  }
+
+  // Canvas also projects the same 3D meshes on browsers that disable WebGL.
+  function renderSoftware(m,eye) {
+    const w=canvas.width,h=canvas.height;
+    function project(x,y,z) {
+      const d=m[3]*x+m[7]*y+m[11]*z+m[15];
+      if (d<=.2) return null;
+      const px=(m[0]*x+m[4]*y+m[8]*z+m[12])/d;
+      const py=(m[1]*x+m[5]*y+m[9]*z+m[13])/d;
+      return [(px+1)*w*.5,(1-py)*h*.5,d];
+    }
+    const sky=paint.createLinearGradient(0,0,0,h);
+    sky.addColorStop(0,depth>.45?'#5894ac':'#96c9df');
+    sky.addColorStop(.31,depth>.45?'#277393':'#4695ad');
+    sky.addColorStop(1,depth>.45?'#104061':'#17678c');
+    paint.fillStyle=sky;
+    paint.fillRect(0,0,w,h);
+
+    function planeLoop(points) {
+      const screen=points.map(([x,z])=>project(x,-.07,z));
+      if (screen.some(p=>!p)) return false;
+      paint.beginPath();
+      paint.moveTo(screen[0][0],screen[0][1]);
+      for (let i=1;i<screen.length;i++) paint.lineTo(screen[i][0],screen[i][1]);
+      paint.closePath();
+      return true;
+    }
+    for (const lakeIce of ice) {
+      for (const scale of [1.29,1.18,1.10]) {
+        const points=lakeIce.points.map(([x,z])=>[mix(lakeIce.x,x,scale),mix(lakeIce.z,z,scale)]);
+        if (planeLoop(points)) {
+          paint.fillStyle=depth>.45?'rgba(38,169,179,.14)':'rgba(77,215,200,.17)';
+          paint.fill();
+        }
+      }
+    }
+    paint.lineCap='round';
+    for (let row=-46;row<12;row++) {
+      const z=Math.floor(camera.z)+row*.76;
+      for (let col=-11;col<=11;col++) {
+        const salt=Math.sin(row*33.47+col*21.45);
+        const x=Math.floor(camera.x)+col*1.37+salt*.59;
+        const wave=z+Math.sin(clock*1.1+x*.69+z*.18)*.22;
+        const a=project(x,-.05,wave);
+        const b=project(x+.24+(salt+1)*.27,-.05,wave+.15+Math.cos(clock+x)*.14);
+        if (!a||!b||a[0]<-40||a[0]>w+40||a[1]<-10||a[1]>h+14) continue;
+        const alpha=(.05+(salt+1)*.05)*(1-depth*.48);
+        paint.strokeStyle='rgba(162,239,238,'+alpha+')';
+        paint.lineWidth=clamp(23/a[2],.55,2.4);
+        paint.beginPath();paint.moveTo(a[0],a[1]);paint.lineTo(b[0],b[1]);paint.stroke();
+      }
+    }
+    if (player.state==='water' && depth<.75) {
+      const radius=.60+(clock*1.15)%1*.78;
+      const wake=Array.from({length:18},(_,i)=>[player.x+Math.cos(i*TAU/18)*radius,player.z+Math.sin(i*TAU/18)*radius]);
+      if (planeLoop(wake)) {
+        paint.strokeStyle='rgba(151,234,232,.39)';paint.lineWidth=1.5;paint.stroke();
+      }
+    }
+
+    const tris=[];
+    for (const batch of [scenery,moving]) {
+      const v=batch.vertices;
+      for (let i=0;i<batch.count*6;i+=18) {
+        const a=project(v[i],v[i+1],v[i+2]),b=project(v[i+6],v[i+7],v[i+8]),c=project(v[i+12],v[i+13],v[i+14]);
+        if (!a||!b||!c || Math.max(a[0],b[0],c[0])<0 || Math.min(a[0],b[0],c[0])>w ||
+            Math.max(a[1],b[1],c[1])<0 || Math.min(a[1],b[1],c[1])>h) continue;
+        const dz=(a[2]+b[2]+c[2])/3;
+        const wet=clamp((.15-(v[i+1]+v[i+7]+v[i+13])/3)/1.65,0,1)*.64*(1-depth*.8);
+        const haze=clamp((Math.hypot(v[i]-eye[0],v[i+2]-eye[2])-19)/48,0,.86);
+        const r=mix(mix(v[i+3],v[i+3]*.38+.005,wet),mix(.48,.08,depth),haze);
+        const g=mix(mix(v[i+4],v[i+4]*.80+.14,wet),mix(.73,.43,depth),haze);
+        const bCh=mix(mix(v[i+5],v[i+5]*.91+.20,wet),mix(.84,.58,depth),haze);
+        tris.push({a,b,c,dz,tint:'rgb('+Math.round(r*255)+','+Math.round(g*255)+','+Math.round(bCh*255)+')'});
+      }
+    }
+    tris.sort((a,b)=>b.dz-a.dz);
+    paint.lineWidth=.55;
+    for (const {a,b,c,tint} of tris) {
+      paint.beginPath();paint.moveTo(a[0],a[1]);paint.lineTo(b[0],b[1]);paint.lineTo(c[0],c[1]);paint.closePath();
+      paint.fillStyle=tint;paint.strokeStyle=tint;paint.fill();paint.stroke();
+    }
+  }
+
+  function clearInputs() {
+    inputs.x=0;inputs.z=0;inputs.dive=false;inputs.jump=false;
+    inputs.pointer=null;inputs.keys.clear();
+    byId('dive').classList.remove('held');
+    byId('jump').classList.remove('held');
+    byId('stick').style.setProperty('--dx','0px');
+    byId('stick').style.setProperty('--dy','0px');
+  }
+  function setPhase(which) {
+    clearInputs();
+    phase=which;
+    byId('start').hidden=which!=='title';
+    byId('help').hidden=which!=='pause';
+    byId('notice').hidden=which!=='play';
+    byId('controls').hidden=which!=='play';
+    byId('scores').hidden=which==='title';
+    byId('pause').hidden=which!=='play';
+    byId('danger').hidden=which!=='play'||!lastWarning;
+    if (which==='play') {
+      lastZone='';
+      updateHUD(lastWarning);
+    }
+  }
+  function startTurn() {
+    seed=91347;
+    awakeAudio();
+    resetPlayer();
+    player.safe=4.3;
+    camera.x=player.x;camera.z=player.z;
+    depth=0;clock=0;carried=0;banked=0;
+    lastWarning='';
+    seedAnimals();
+    showScore();
+    message('Waddle to the edge to find fish.',3.5);
+    setPhase('play');
+  }
+  byId('play').addEventListener('click',startTurn);
+  byId('pause').addEventListener('click',()=>setPhase('pause'));
+  byId('resume').addEventListener('click',()=>{awakeAudio();setPhase('play');});
+  byId('restart').addEventListener('click',startTurn);
+  function displaySound() {
+    byId('sound').textContent=soundEnabled?'Sound on':'Sound off';
+    byId('sound').setAttribute('aria-pressed',String(soundEnabled));
+  }
+  byId('sound').addEventListener('click',()=>{
+    soundEnabled=!soundEnabled;
+    prefs.set('penguin-plunge-sound',soundEnabled?'on':'off');
+    displaySound();awakeAudio();
+  });
+  displaySound();
+  document.addEventListener('visibilitychange',()=>{
+    if (document.hidden && phase==='play') setPhase('pause');
+  });
+  window.addEventListener('blur',clearInputs);
+  window.addEventListener('contextmenu',e=>e.preventDefault());
+
+  const stick=byId('stick');
+  function moveStick(e) {
+    if (inputs.pointer!==e.pointerId) return;
+    const box=stick.getBoundingClientRect(), radius=box.width*.31;
+    const dx=e.clientX-(box.left+box.width/2), dz=e.clientY-(box.top+box.height/2);
+    const full=Math.hypot(dx,dz);
+    const f=full>radius?radius/full:1;
+    inputs.x=dx*f/radius;inputs.z=dz*f/radius;
+    stick.style.setProperty('--dx',dx*f+'px');
+    stick.style.setProperty('--dy',dz*f+'px');
+  }
+  stick.addEventListener('pointerdown',e=>{
+    if (phase!=='play'||inputs.pointer!==null||e.button!==0) return;
+    e.preventDefault();
+    stick.setPointerCapture(e.pointerId);
+    inputs.pointer=e.pointerId;moveStick(e);
+  });
+  stick.addEventListener('pointermove',moveStick);
+  for (const event of ['pointerup','pointercancel','lostpointercapture']) {
+    stick.addEventListener(event,e=>{
+      if (inputs.pointer!==e.pointerId) return;
+      inputs.pointer=null;inputs.x=0;inputs.z=0;
+      stick.style.setProperty('--dx','0px');stick.style.setProperty('--dy','0px');
+    });
+  }
+  function actionPointer(id,press,release) {
+    const button=byId(id);
+    let pointer=null;
+    button.addEventListener('pointerdown',e=>{
+      if (phase!=='play'||button.disabled||e.button!==0) return;
+      // A prior gesture can end while its button is hidden by a pause.
+      if (pointer!==null && button.hasPointerCapture(pointer)) return;
+      e.preventDefault();
+      pointer=e.pointerId;
+      button.setPointerCapture(pointer);
+      button.classList.add('held');
+      press();
+    });
+    for (const event of ['pointerup','pointercancel','lostpointercapture']) {
+      button.addEventListener(event,e=>{
+        if (e.pointerId!==pointer) return;
+        pointer=null;button.classList.remove('held');release();
+      });
+    }
+  }
+  actionPointer('jump',()=>{inputs.jump=true;},()=>{});
+  actionPointer('dive',()=>{inputs.dive=true;},()=>{inputs.dive=false;});
+  const movementKeys=new Set(['arrowup','arrowdown','arrowleft','arrowright','w','a','s','d','shift',' ']);
+  window.addEventListener('keydown',e=>{
+    const key=e.key.toLowerCase();
+    if ((key==='escape'||key==='p')&&!e.repeat) {
+      if (phase==='play') setPhase('pause');
+      else if (phase==='pause') {awakeAudio();setPhase('play');}
+    }
+    if (phase!=='play'||!movementKeys.has(key)) return;
+    e.preventDefault();
+    inputs.keys.add(key);
+    if (key===' '&&!e.repeat) inputs.jump=true;
+  });
+  window.addEventListener('keyup',e=>inputs.keys.delete(e.key.toLowerCase()));
+
+  let last=performance.now();
+  function frame(now) {
+    const dt=clamp((now-last)/1000,0,.04);
+    last=now;
+    if (phase!=='pause') {
+      clock+=dt;
+      if (phase==='play') updatePlayer(dt);
+      updateFish(dt);
+      const warning=updateHunters(dt);
+      if (phase==='play') updateHUD(warning);
+      for (let i=particles.length-1;i>=0;i--) {
+        const part=particles[i];
+        part.life-=dt;
+        if (part.life<=0) {particles.splice(i,1);continue;}
+        part.x+=part.dx*dt;part.z+=part.dz*dt;part.y+=part.dy*dt;
+      }
+      render(dt);
+    } else if (needsRender) {
+      render(0);
+    }
+    needsRender=false;
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
