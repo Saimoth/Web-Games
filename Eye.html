@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#050204">
-<title>Emberwake • The Watcher</title>
+<title>The Eye of Sauron • Barad-dûr</title>
 <style>
   html,body,canvas {width:100%;height:100%;margin:0;overflow:hidden;background:#050204;touch-action:none;overscroll-behavior:none}
   canvas {position:fixed;inset:0;display:block;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 </style>
 </head>
 <body>
-<canvas aria-label="A living eye of fire. Touch and drag or move the pointer to guide its gaze. Leave it alone and it will search the darkness."></canvas>
+<canvas aria-label="The Eye of Sauron burns above the Dark Tower. Touch and drag or move the pointer to guide its gaze. Leave it alone and it will search the darkness."></canvas>
 <script>
 'use strict';
 const vert = `#version 300 es
@@ -48,32 +48,44 @@ vec3 heat(float a){
     return vec3(1.65*a, .72*a*a+.083*a, .18*a*a*a+.013*a);
 }
 
-// Broken, overlapping plates of volcanic glass around the lids.
-vec3 stone(vec2 p,float edge,float glow){
-    vec2 v=p;
-    v.y+=.12*p.x*p.x*p.y/(.48+abs(p.y));
-    vec2 z=v*vec2(6.2,8.1)/(1.+.36*max(0.,edge));
-    z+=noise4(v*7.).xy*.40+noise4(v*21.).xy*.14+noise4(v*67.).xy*.043;
-    vec2 i=floor(z), f=fract(z), dir=vec2(0);
-    float a=9.,b=9.,tint=0.;
-    for(int j=-1;j<=1;j++) for(int k=-1;k<=1;k++){
-        vec2 o=vec2(j,k);
-        vec3 r=rand(i+o).rgb;
-        vec2 l=o+.13+.74*r.xy-f;
-        float h=dot(l,l);
-        if(h<a){ b=a;a=h;dir=l;tint=r.z; }
-        else b=min(b,h);
-    }
-    float d=sqrt(b)-sqrt(a);
-    float rock=clouds(p*28.+tint);
-    float fissure=1.-S(.005,.044,d);
-    float face=.5+.5*dot(normalize(p),normalize(dir+.001));
-    float rim=exp(-6.*d)*face*face;
-    float m=(.04+.23*tint+.8*rim)*(.08+rock*rock*2.3)*S(.0,.05,d);
-    return m*(vec3(.135,.132,.168)+vec3(.72,.14,.024)*(glow+.3)*face)
-        +heat(fissure*max(0.,rock-.32)*glow*2.6);
-}
+uniform sampler2D keep;
+uniform vec2 frame;
 
+// A turbulent cloud bank with a silver edge and warm light under its folds.
+float storm(vec2 q,float t){
+    vec2 warp=noise4(q*.68+vec2(t*.022,t*.016)).yz-.5;
+    q+=warp*.93;
+    q+=.38*(noise4(q*1.84+vec2(-.037*t,.026*t)).xy-.5);
+    q+=.142*(noise4(q*4.34-vec2(t*.023,0.)).xy-.5);
+    float a=clouds(q);
+    return a+.22*(clouds(3.75*q+2.3*a+vec2(.025*t,0.))-.5);
+}
+vec3 sky(vec2 p,float t){
+    vec2 q=p*vec2(1.15,1.60)-vec2(.041*t,0.)+vec2(12.4,2.6);
+    float clouds1=storm(q,t);
+    float clouds2=storm(q*1.85+vec2(.081*t,-.018*t)+5.,t);
+    float vapor=.72*clouds1+.28*clouds2;
+    float light=S(.26,.81,vapor);
+    float ray=bell((p.y+.21)*.64)*(.35+.65*bell((p.x+1.5)*.46));
+    vec3 c=mix(vec3(.024,.033,.054),vec3(.35,.45,.50),light*light*(.72+ray));
+    c+=vec3(.081,.096,.098)*bell((vapor-.63)*16.)*clouds2;
+    c+=vec3(.19,.124,.09)*ray*light*light;
+    float horizon=-1.87-.82*bell(p.x*.44);
+    float horizonGlow=bell((p.y-horizon)*.95);
+    c+=vec3(.81,.242,.051)*horizonGlow*(.24+.88*light);
+    // Receding ridges of the volcanic landscape on wide displays.
+    for(int i=0;i<3;i++){
+        float k=float(i);
+        float m=clouds(vec2(p.x*(.84+k*.22)+13.*k,k+1.21));
+        float peak=horizon+.15-.32*k+(m-.5)*1.86;
+        peak+=.13*(n(vec2(p.x*42.,k))-.5)+.062*(n(vec2(p.x*102.,k*4.))-.5);
+        float ridge=1.-S(peak-.018,peak+.017,p.y);
+        vec3 basalt=vec3(.203,.113,.093)*(1.-k*.415)*(.25+vapor);
+        c=mix(c,basalt+.075*horizonGlow*light,ridge*.94);
+    }
+    c+=vec3(.24,.155,.107)*(1.-S(-2.3,-.62,p.y))*clouds2;
+    return c;
+}
 // Liquid flame field convected up the outside of the eye.
 vec3 fire(vec2 p,float d,float t,float flare){
     float h=max(d,0.);
@@ -87,7 +99,7 @@ vec3 fire(vec2 p,float d,float t,float flare){
     float twist=clouds(q*2.7+2.7*plume+vec2(0.,-.46*t));
     float mist=clouds(q*4.6+vec2(2.*twist,-.74*t)+plume*4.);
     float tongues=plume+.5*(twist-.5)+.28*(mist-.5);
-    float draft=mix(.39,.98,S(-.5,.6,p.y));
+    float draft=mix(.39,.8,S(-.5,.6,p.y));
     float f=tongues-.34-h/(draft*(1.+.3*press))*.63;
     float flame=S(-.06,.51,f)*(.15+twist+mist)+.31*bell((f-.16)*23.)+.11*bell((f-.065)*30.);
     float veil=(.1+.85*plume)*exp(-3.65*h);
@@ -99,8 +111,8 @@ vec3 fire(vec2 p,float d,float t,float flare){
 vec3 iris(vec2 u, float t, float focus){
     float r=length(u);
     vec2 ray=u/max(.0001,r);
-    float w=(.236+.018*sin(1.9*t)+.009*sin(t*4.4))*(1.-.32*focus);
-    float slit=abs(u.x)-w*(1.-sq(u.y/.778));
+    float w=(.185+.018*sin(1.9*t)+.009*sin(t*4.4))*(1.-.32*focus);
+    float slit=abs(u.x)-w*(1.-sq(u.y/.739));
     float turbulent=clouds(u*5.+vec2(.068*t,-.051*t));
     float furrows=clouds(ray*9.1+3.4*r+1.4*turbulent);
     vec2 ang=ray+.046*(noise4(u*6.8+2.1*furrows).xy-.5);
@@ -126,7 +138,7 @@ vec3 iris(vec2 u, float t, float focus){
     radial+=.12*focus;
     vec3 eye=heat(radial);
     eye.gb*=vec2(.49+.63*furrows,.38+.88*furrows);
-    eye*=1.-.67*S(.94,1.04,r);
+    eye*=1.-.26*S(.94,1.04,r);
     vec3 dark=vec3(.009,.004,.011)+vec3(.32,.035,.003)*exp(-abs(border)*40.);
     return mix(dark,eye,S(-.006,.009,border));
 }
@@ -150,66 +162,227 @@ vec3 embers(vec2 p,float t,float zoom,float layer){
     float light=fade*S(.64,.94,seed.w)*(.55+.45*sin(seed.z*84.+t*3.));
     return heat(light*(1.48*exp(-r*r)+.29*exp(-r*.38)));
 }
+// Ray hit on a convex cornea. Transform the surface into the rotating
+// iris basis so a sidewards glance foreshortens the pupil naturally.
+vec3 watcher(vec2 p,float t,float flare,vec3 back){
+    float x=abs(p.x);
+    float lid=.506+.012*sin(1.8*t)+.018*press;
+    float arch=lid*(1.-pow(x,1.65));
+    float y=p.y-.054*x*x;
+    float edge=length(vec2(y,.85*max(x-1.,0.)))-max(arch,0.);
+    float rough=clouds(p*12.-vec2(0.,.43*t));
+    float d=edge+.14*(rough-.5);
+    vec3 c=back;
+    if(d<.075){
+        float z=sqrt(max(.001,1.15-dot(p,p)));
+        vec3 normal=normalize(vec3(p,z));
+        vec3 axis=normalize(vec3(look*vec2(.46,.19),1.));
+        vec3 right=normalize(cross(vec3(0,1,0),axis));
+        vec3 up=cross(axis,right);
+        vec2 u=vec2(dot(normal,right),dot(normal,up))/.543;
+        float r=length(u);
+        float hot=clouds(p*5.+vec2(-.22*t,-.34*t));
+        float veins=clouds(p*vec2(7.,19.)+hot*3.);
+        float radial=clouds(normalize(u+.0001)*19.+1.5*hot+r*vec2(6.,4.)-.63*t);
+        vec3 within=heat((.14+.54*hot+.62*veins+.65*radial+.34*bell((veins-.6)*24.))*(1.-.32*x));
+        within+=heat((.2+.63*veins)*exp(-abs(d)*11.));
+        within=mix(within,iris(u,t,press),1.-S(.88,1.18,r+.126*(rough-.5)));
+        within*=1.-.66*exp((y>0.?13.:17.)*min(0.,edge));
+        within*=.68+.43*z;
+        vec2 g=p/.58-look*.35;
+        float shine=length((g-vec2(-.176,.318))*vec2(.78,1.45));
+        float glint=bell(shine*21.)+.49*bell(length(g-vec2(-.059,.352))*29.);
+        within+=vec3(1.,.91,.69)*(1.54*glint+.19*bell(shine*5.));
+        within+=vec3(.14,.15,.2)*bell((length(g+vec2(.11,.37))-.92)*18.)*S(.1,.65,g.y)*hot;
+        c=mix(within,c,S(-.078,.043,d));
+    }
+    c+=fire(p,max(0.,d),t,flare)*S(-.17,-.01,d)*(1.-S(1.14,1.52,x));
+    c+=vec3(.33,.072,.017)*exp(-7.*abs(d))*flare;
+    c+=heat((.52+.71*rough)*exp(-abs(d)*36.)*flare);
+    return c;
+}
 void main(){
     float t=time;
-    float portrait=1.-S(.58,1.48,res.x/res.y);
-    float scale=min(res.x*mix(.357,.454,portrait),res.y*.66);
-    vec2 p=(gl_FragCoord.xy-.5*res)/scale;
-    vec2 uv=(gl_FragCoord.xy-.5*res)/res;
-    float flare=1.+.038*sin(3.*t)+.023*sin(7.14*t)+.15*press;
-    float lid=.448+.087*portrait+.007*sin(t*1.8)+.014*press;
-    float x=abs(p.x);
-    float arch=lid*(1.-pow(x,1.72));
-    float y=p.y-.113*x*x;
-    float edge=length(vec2(y,.9*max(x-1.,0.)))-max(arch,0.);
-    float rough=clouds(p*14.);
-    float d=edge+.044*(rough-.5);
-    float h=max(0.,d);
-    float glow=exp(-2.66*h);
-    vec3 col=vec3(.014,.009,.018);
-    if(d>-.06){
-        col+=stone(p,d,glow)*(.35+.65*glow);
-        col+=fire(p,d,t,flare);
-        float haze=clouds(p*2.4-vec2(0.,t*.26));
-        col+=vec3(.47,.071,.037)*haze*haze*(.35+glow);
+    vec2 uv=gl_FragCoord.xy/res;
+    vec2 p=(gl_FragCoord.xy-res*vec2(.5,1.-frame.y))/frame.x;
+    vec2 drift=vec2(.036*sin(.32*t),.021*cos(.36*t));
+    p*=1.+.008*sin(.51*t);
+    float flare=1.+.046*sin(3.1*t)+.033*sin(7.14*t)+.021*cos(11.*t)+.23*press;
+    vec3 col=sky(p+drift*.22,t);
+    p+=drift;
+    float radius=length(p*vec2(.86,1.));
+    float halo=exp(-sq(radius*1.13));
+    col*=1.-.75*halo;
+    col+=vec3(.85,.104,.017)*halo*flare;
+    if(abs(p.x)<1.68 && abs(p.y)<1.66){
+        vec2 live=p-vec2(.018*look.x,.022*look.y+.027*sin(2.12*t));
+        col=watcher(live,t,flare,col);
     }
-    if(d<.035){
-        float size=lid*1.104;
-        vec2 centre=look*vec2(.434,.201);
-        centre.y+=.113*sq(centre.x);
-        vec2 u=(p-centre)/size;
-        u+=look*dot(look,u)*.14;
-        float r=length(u);
-        float hot=clouds(p*6.+vec2(0.,-.33*t));
-        float veins=clouds(p*vec2(9.,18.)+hot*4.);
-        float sclera=(.04+.58*hot+.25*veins+.33*bell((veins-.53)*32.))*(1.-.75*x);
-        vec3 within=heat(sclera)*vec3(1.,.53,.35);
-        within+=vec3(.39,.070,.012)*exp(-abs(r-1.)*9.);
-        within+=heat((.26+.45*veins)*exp(-abs(d)*11.)+.8*sq(veins)*bell((r-1.14)*11.));
-        within*=.27+.73*S(.0,.19,-d);
-        within=mix(within,iris(u,t,press),1.-S(1.,1.09,r+.049*(rough-.5)));
-        within*=1.-.93*exp((y>0.?10.:17.)*min(0.,edge));
-        within*=1.-.32*S(.39,.99,x);
-        within+=vec3(.31,.041,.006)*bell((d+.028)*57.)*veins;
-        // Reflections on the convex cornea stay slightly behind the gaze.
-        vec2 g=(p-centre*.72)/size;
-        float shine=length((g-vec2(-.226,.333))*vec2(.78,1.42));
-        float glint=bell(shine*28.)+.49*bell(length(g-vec2(-.12,.362))*33.);
-        within+=vec3(1.,.92,.76)*(1.7*glint+.20*bell(shine*5.));
-        within+=vec3(.068,.090,.146)*bell((length(g+vec2(.11,.37))-.96)*21.)*S(.1,.65,g.y)*hot;
-        within+=vec3(.19,.14,.13)*bell((length(g)-.915)*52.)*S(.3,.8,-g.y)*veins;
-        col=mix(within,col,S(-.018,.004,d));
+    // The tower map is premultiplied and mipmapped to keep its fine spires sharp.
+    vec2 st=vec2(.5+p.x/3.84,(1.92-p.y)/6.4);
+    vec4 tower=texture(keep,st);
+    float coverage=step(abs(p.x),1.918)*step(p.y,1.917);
+    if(coverage*tower.a>0.){
+        vec3 stone=tower.rgb;
+        float detail=clouds(p*21.5);
+        float scorch=clouds(p*vec2(12.,3.)+detail);
+        stone*=.38+.59*detail+.49*scorch;
+        float shaft=S(.55,1.23,p.y);
+        stone*=1.-shaft*.64;
+        stone*=.73+.27*S(.27,.91,scorch);
+        float curve=bell((length(p*vec2(1.,.82))-1.09)*5.);
+        stone+=vec3(.38,.092,.009)*curve*flare*tower.a*(.21+.72*scorch);
+        float lit=S(.17,.94,stone.r);
+        stone*=1.+lit*(flare-1.+.28*(scorch-.5)+.11*look.x*p.x);
+        stone+=vec3(.69,.23,.044)*lit*lit*flare;
+        col=col*(1.-tower.a)+stone;
     }
-    col+=heat((.53+.69*rough)*exp(-abs(d)*86.)*flare);
-    col+=vec3(.36,.055,.009)*exp(-abs(d)*16.);
-    col+=(embers(p,t,6.,1.)+embers(p,t,9.,2.)+embers(p,t,3.1,3.))*S(-.23,.12,d);
-    col+=embers(p,t*1.33,2.32,4.)*S(-.08,.23,d);
-    col*=1.-.82*S(.17,.71,length(uv));
-    col=1.-exp(-max(col,vec3(0.))*1.38);
-    col+=(rand(gl_FragCoord.xy).r-.5)*.019;
+    float smoke=storm(p*vec2(1.04,1.71)+vec2(-.146*t,.047*t)+20.,t);
+    float streak=clouds(p*vec2(2.,4.1)+smoke*3.+vec2(-.11*t,-.17*t));
+    float fog=S(.31,.76,.78*smoke+.22*streak);
+    float bottom=1.-S(-4.45,-1.42,p.y);
+    vec3 mist=mix(vec3(.236,.253,.287),vec3(.51,.205,.071),.44*bell((p.y+2.4)*1.06));
+    col=mix(col,mist,fog*(.185+.75*bottom+.22*bell((p.y+1.8)*3.))*(1.-.92*halo));
+    col+=vec3(.58,.106,.012)*halo*flare*(.105+.62*fog)*S(.32,.85,radius);
+    col+=vec3(.29,.046,.006)*bell((radius-.86)*4.2)*flare*(.27+fog);
+    col+=(embers(p,t,5.,1.)+embers(p,t,7.,2.)+embers(p,t,2.6,3.))*S(.39,.82,radius)*(.24+.68*halo);
+    col+=embers(p+drift*2.,t*1.19,1.72,4.)*.67*S(.39,1.09,radius);
+    col*=1.-.76*S(.26,.73,length(uv-.5));
+    col=1.-exp(-max(col,vec3(0.))*1.42);
+    col+=(rand(gl_FragCoord.xy).r-.5)*.025;
     outColor=vec4(col,1.);
 }`;
 
+// The citadel is a mesh of tapered ribs, blades, galleries and fluted stone.
+// Rasterise the fixed camera view once with a depth buffer for both renderers.
+function forge(){
+    const W=1152,H=1920,U=300, tau=2*Math.PI;
+    const layer=document.createElement('canvas');
+    layer.width=W; layer.height=H;
+    const c=layer.getContext('2d'), im=c.createImageData(W,H);
+    const data=im.data, depth=new Float32Array(W*H);
+    let seed=13245;
+    const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+    function project([x,y,z]){
+        const a=.995*x+.10*z,b=.10*x-.995*z;
+        const k=8/(8+.965*b+.262*y);
+        return [W/2+a*k*U,W/2-(.965*y-.262*b)*k*U,k];
+    }
+    const sub=(a,b)=>a.map((v,i)=>v-b[i]);
+    const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+    const unit=a=>{const d=Math.sqrt(dot(a,a))||1;return a.map(v=>v/d)};
+    const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+    function tri(a,b,c,r,g,blue){
+        const [ax,ay,az]=a,[bx,by,bz]=b,[cx,cy,cz]=c;
+        const x0=Math.max(0,Math.ceil(Math.min(ax,bx,cx))),x1=Math.min(W-1,Math.max(ax,bx,cx));
+        const y0=Math.max(0,Math.ceil(Math.min(ay,by,cy))),y1=Math.min(H-1,Math.max(ay,by,cy));
+        const area=(bx-ax)*(cy-ay)-(by-ay)*(cx-ax);
+        if(Math.abs(area)<.001) return;
+        const du=(cy-ay)/area, dv=(ay-by)/area;
+        for(let j=y0;j<=y1;j++){
+            let u=(x0-ax)*du-(j-ay)*(cx-ax)/area,v=(x0-ax)*dv+(j-ay)*(bx-ax)/area;
+            for(let i=x0;i<=x1;i++,u+=du,v+=dv){
+                if(u<-.0001||v<-.0001||u+v>1.0001)continue;
+                const z=az+(bz-az)*u+(cz-az)*v,o=j*W+i;
+                if(z<=depth[o])continue;
+                depth[o]=z;
+                const m=.81+.36*rnd(),idx=o*4;
+                data[idx]=r*m;data[idx+1]=g*m;data[idx+2]=blue*m;data[idx+3]=255;
+            }
+        }
+    }
+    // Profiles are rings [height, centre x, centre z, radial size, tangential size].
+    function loft(rows,sides,angle=0,metal=1,emission=0){
+        const ca=Math.cos(angle),sa=Math.sin(angle);
+        const rings=rows.map(([y,x,z,rx,rz=rx])=>Array.from({length:sides},(_,i)=>{
+            const a=tau*i/sides,u=rx*Math.cos(a),v=rz*Math.sin(a);
+            return [x+ca*u-sa*v,y,z+sa*u+ca*v];
+        }));
+        const pts=rings.map(row=>row.map(project));
+        for(let k=1;k<rings.length;k++) for(let i=0;i<sides;i++){
+            const j=(i+1)%sides,a=rings[k-1][i],b=rings[k-1][j],d=rings[k][i],e=rings[k][j];
+            const mid=a.map((v,h)=>(v+b[h]+d[h]+e[h])*.25);
+            const N=unit(cross(sub(d,b),sub(e,a)));
+            const L=unit(sub([0,.08,.12],mid)), V=unit(sub([.77,-2.1,7.7],mid));
+            const diffuse=Math.max(0,dot(N,L)), glint=Math.max(0,dot(N,unit(L.map((v,j)=>v+V[j]))));
+            const rim=Math.pow(1-Math.abs(dot(N,V)),4);
+            const sky=Math.max(0,dot(N,[-.64,.68,-.34]));
+            const [x,y,z]=mid;
+            const fire=(diffuse*(.44+.56*diffuse)+1.6*glint**14)*Math.max(.02,Math.min(1,(y+2.18)*1.8))*
+                1.95/(.24+x*x+y*y+z*z)*Math.min(1.65,1.1-y*.65);
+            const variation=.83+.26*rnd();
+            const ambient=(6+metal*(sky**3*74+rim*42+Math.max(0,N[1])*13+7*Math.abs(N[0])))*variation;
+            const heat=metal*fire*variation+emission+(sides===8 && z<.46 && Math.abs(x)<1.43 && y> -1.6? Math.max(0,1-y*.42)*.11:0);
+            const r=ambient*.79+256*heat,g=ambient*.92+85*heat+24*heat**2,bl=ambient*1.1+13*heat+16*heat**2;
+            tri(pts[k-1][i],pts[k-1][j],pts[k][i],r,g,bl);
+            tri(pts[k][i],pts[k-1][j],pts[k][j],r,g,bl);
+        }
+    }
+    function band(profile,facets=64,metal=1){loft(profile.map(([y,r])=>[y,0,0,r]),facets,0,metal)}
+    function radial(angle,profile,sides=6,metal=1,emit=0){
+        loft(profile.map(([y,r,a,b])=>[y,r*Math.cos(angle),r*Math.sin(angle),a,b]),sides,angle,metal,emit);
+    }
+    // Main keep, masonry belts, lancet windows and flying buttresses.
+    band([[-6,1.14],[-3.5,.94],[-2.15,.92],[-1.99,1.04],[-1.88,1.16],[-1.69,1.16],[-1.58,1.05],[-1.57,0]],56,.38);
+    for(const [y,r] of [[-1.64,1.17],[-1.76,1.2],[-1.9,1.18],[-2.02,1.12],[-3.45,1.07],[-3.59,1.12],[-3.72,1.08]]){
+        band([[y-.07,r-.14],[y-.025,r],[y,r],[y+.014,r-.014],[y+.035,r-.12]],56,1.1);
+    }
+    for(let i=0;i<56;i++){
+        const a=tau*i/56;
+        radial(a,[[-5.4,1.09,.09,.035],[-3.55,.98,.055,.027],[-2.35,.96,.05,.025],[-2.05,1.02,.08,.045],[-1.9,1.13,.06,.048]],5,.84);
+        if(i%2===0){
+            radial(a,[[-4.9,1.24,.18,.1],[-3.7,1.09,.13,.052],[-3.31,1.03,.075,.04],[-2.38,1.01,.06,.03],[-2.06,1.13,.07,.059],[-1.93,1.12,.09,.065]],6,1);
+            radial(a,[[-1.91,1.147,.07,.078],[-1.77,1.15,.063,.069],[-1.62,1.115,.053,.04],[-1.49,1.104,.001,.001]],6,.8);
+        }
+        for(let k=0;k<4;k++){
+            const y=-2.28-k*.285;
+            if(rnd()>.49) radial(a+.056,[[y-.152,.944,.012,.015],[y-.04,.945,.012,.015],[y,.945,0,0]],4,.25,.22+rnd()*.65);
+        }
+        if(i%7===0){
+            radial(a,[[-5.3,1.34,.22,.11],[-4.4,1.21,.19,.088],[-3.92,1.16,.18,.07],[-3.6,1.32,.22,.11],[-3.44,1.29,.21,.108],[-3.17,1.15,.104,.065],[-2.45,1.11,.055,.033],[-2.21,1.14,.001,.001]],6,.72);
+            radial(a,[[-3.95,1.48,.009,.008],[-3.58,1.51,.11,.082],[-3.43,1.51,.11,.07],[-3.08,1.47,.045,.035],[-2.74,1.49,0,0]],5,.78);
+        }
+    }
+    for(let i=0;i<16;i++){
+        const a=tau*i/16;
+        const high=i%8===0;
+        const r=1.38+(high ? .09 : 0);
+        radial(a,[[-2.85,1.02,.005,.004],[-2.42,1.06,.12,.082],[-2.11,1.16,.162,.12],[-1.92,r-.08,.2,.15],[-1.7,r,.175,.117],[-1.59,r,.132,.109],[-1.48,r-.014,.095,.066],[-1.40,r,.016,.018]],8,.57);
+        radial(a,[[-2.15,r+.065,.001,.001],[-1.88,r+.13,.093,.06],[-1.71,r+.138,.085,.068],[-1.64,r+.13,.077,.074],[-1.53,r+.133,.049,.04],[high?-1.09:-1.34,r+.158,.001,.001]],6,.83);
+        for(const off of [-.068,.068])radial(a+off,[[-1.93,r,.045,.026],[-1.66,r+.046,.038,.028],[-1.24+rnd()*.2,r+.048,0,0]],5,.68);
+    }
+    // Crescent-shaped twin blades. Each one sweeps from a broad root to a needle.
+    const blade=[[-1.82,.59,1.32,.39],[-1.62,-.06,1.39,.45],[-1.46,-.05,1.421,.46],[-1.37,-.035,1.427,.47],[-1.33,.235,1.43,.467],[-1.23,.436,1.45,.456],[-1.06,.617,1.467,.434],[-.86,.762,1.474,.408],[-.61,.89,1.463,.38],[-.31,.992,1.451,.339],[.02,1.08,1.432,.292],[.37,1.148,1.407,.234],[.75,1.207,1.387,.164],[1.08,1.25,1.36,.106],[1.39,1.287,1.325,.037],[1.54,1.303,1.304,.001]];
+    for(const side of [-1,1]){
+        const strip=(frac,z,width,dz,metal,start=0,end=blade.length)=>{
+            const row=([y,inner,outer,depth])=>[y,side*(inner+(outer-inner)*frac),depth*z,(outer-inner)*width,depth*dz];
+            loft(blade.slice(start,end).map(row),8,0,metal);
+        };
+        strip(.5,0,.5,1,1.26);
+        strip(.86,.29,.164,.52,.57,0,15);
+        strip(.69,.76,.084,.18,.7,0,15);
+        strip(.525,.941,.063,.13,.88,1,15);
+        strip(.40,.929,.027,.063,1.2,3,14);
+        strip(.95,0,.089,.31,.59,0,15);
+        strip(.057,.313,.061,.18,1.25,4,15);
+        for(let j=7;j<15;j++){
+            const [y,l,r,d]=blade[j],x=side*(l+r)/2,w=(r-l)/2;
+            const step=.016+d*.046;
+            loft([[y-step,x,0,w*.992,d*.99],[y-step*.46,x,0,w*1.032,d*1.034],[y,x,0,w*1.032,d*1.037],[y+.007,x,0,w*.99,d*.995]],8,0,.88);
+        }
+    }
+    // A central iron finial hides the join between the two castings.
+    radial(Math.PI/2,[[-2.22,1.27,.01,.01],[-1.87,1.34,.255,.294],[-1.62,1.36,.21,.25],[-1.48,1.35,.18,.15],[-1.33,1.31,.12,.066],[-.96,1.27,.001,.001]],8,.78);
+    radial(Math.PI/2,[[-2.31,1.46,0,0],[-1.85,1.571,.05,.054],[-1.58,1.55,.049,.04],[-1.24,1.401,.025,.02],[-1.13,1.33,.001,.001]],6,1.2);
+    return finish();
+    function finish(){c.putImageData(im,0,0);return layer}
+}
+
+const citadel=forge();
+function framing(w,h){
+    const scale=Math.min(w*.328,h*.243);
+    return [scale,Math.max(.345,1.76*scale/h)];
+}
 const canvas = document.querySelector('canvas');
 const clamp = (x, limit=1) => Math.max(-limit, Math.min(limit, x));
 const random = (min,max) => min + Math.random()*(max-min);
@@ -222,7 +395,9 @@ function track(ev) {
     if (held!==null && held!==ev.pointerId) return;
     const box=canvas.getBoundingClientRect();
     const dx=2*(ev.clientX-box.left)/box.width-1;
-    const dy=1-2*(ev.clientY-box.top)/box.height;
+    const cy=framing(box.width,box.height)[1];
+    const vertical=cy-(ev.clientY-box.top)/box.height;
+    const dy=vertical/(vertical<0 ? 1-cy : cy);
     // A small movement near the eye should still be visible.
     const stretch=v=>Math.tanh(v*1.38)/Math.tanh(1.38);
     tx=clamp(stretch(dx));
@@ -303,7 +478,18 @@ function webgl(gl){
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
     gl.uniform1i(location('grain'),0);
+    const frame=location('frame');
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,citadel);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.uniform1i(location('keep'),1);
     return t=>{
+        gl.uniform2f(frame,...framing(canvas.width,canvas.height));
         gl.viewport(0,0,canvas.width,canvas.height);
         gl.uniform2f(res,canvas.width,canvas.height);
         gl.uniform1f(time,t);
@@ -313,95 +499,145 @@ function webgl(gl){
     };
 }
 
-// CPU fallback for browsers with 3D acceleration switched off.
+// Fallback for browsers with WebGL switched off. Generate seamless storm
+// textures, then advect the fire in a smaller buffer around the eye.
 function paint2D(surface){
     const ctx=surface.getContext('2d');
-    const tau=2*Math.PI;
+    function sheet(w,h) {
+        const a=document.createElement('canvas');
+        a.width=w;a.height=h;
+        return a;
+    }
+    const atlas=sheet(512,512), fog=sheet(512,512), iris=sheet(640,640), flame=sheet(400,376);
+    const sky=atlas.getContext('2d'), cloud=fog.getContext('2d'), eye=iris.getContext('2d'), hot=flame.getContext('2d');
+    const map=sky.createImageData(512,512),veil=cloud.createImageData(512,512),blaze=hot.createImageData(400,376);
+    const seeds=Float32Array.from({length:65536},Math.random);
+    function n(x,y,mask){
+        const a=Math.floor(x),b=Math.floor(y);
+        const i=a&mask,j=(a+1)&mask,k=(b&mask)<<8,l=((b+1)&mask)<<8;
+        let u=x-a,v=y-b;
+        u*=u*(3-2*u);v*=v*(3-2*v);
+        return (seeds[k+i]*(1-u)+seeds[k+j]*u)*(1-v)+(seeds[l+i]*(1-u)+seeds[l+j]*u)*v;
+    }
+    const field=new Float32Array(512*512);
+    for(let j=0;j<512;j++)for(let i=0;i<512;i++){
+        const p=i/512,q=j/512;
+        const u=p+.097*n(4*p,4*q,3)+.027*n(17+16*q,16*p,15);
+        const v=q+.086*n(4*q,4*p,3)+.03*n(16*p,16*q,15);
+        let m=0;
+        for(let a=4,w=.405;a<=256;a*=2,w*=.60)m+=w*n(a*u,a*v,a-1);
+        const k=j*512+i;
+        field[k]=m;
+        const f=Math.max(0,m-.24)**2;
+        map.data.set([6+315*f,10+360*f,16+394*f,255],4*k);
+        veil.data.set([177,172,166,Math.min(167,450*f)],4*k);
+    }
+    sky.putImageData(map,0,0);
+    cloud.putImageData(veil,0,0);
     function glow(c,x,y,r,colors) {
         const grad=c.createRadialGradient(x,y,0,x,y,r);
         colors.forEach((color,i)=>grad.addColorStop(i/(colors.length-1),color));
         c.fillStyle=grad;
         c.fillRect(x-r,y-r,r*2,r*2);
     }
-    const iris=document.createElement('canvas');
-    iris.width=iris.height=800;
-    const brush=iris.getContext('2d');
-    brush.translate(400,400);
-    brush.beginPath();
-    brush.arc(0,0,399,0,tau);
-    brush.clip();
-    glow(brush,0,0,400,['#ffedbd','#fff191','#ffb230','#de5412','#300706']);
-    for(let i=0;i<3400;i++){
-        brush.rotate(random(.05,.16));
-        brush.strokeStyle=['#30030862','#ffea825b','#ffdf764c','#fff3c679','#45060570'][i%5];
-        brush.lineWidth=random(.6,3.6);
-        brush.beginPath();
-        brush.moveTo(random(50,270),0);
-        brush.quadraticCurveTo(300,random(-13,13),random(314,400),0);
-        brush.stroke();
+    eye.translate(320,320);
+    eye.beginPath();eye.arc(0,0,320,0,Math.PI*2);eye.clip();
+    glow(eye,0,0,320,['#ffe287','#ffefb0','#ffd572','#ef7e20','#922500']);
+    for(let i=0;i<3600;i++){
+        eye.rotate(random(.04,.14));
+        eye.strokeStyle=['#5a0d004b','#ffea827b','#ffdf765a','#fff3c68a','#6b110665'][i%5];
+        eye.lineWidth=random(.6,3.4);
+        eye.beginPath();
+        eye.moveTo(random(20,208),0);
+        eye.quadraticCurveTo(240,random(-14,14),random(246,320),0);
+        eye.stroke();
     }
-    const motes=Array.from({length:190},()=>[random(-1.85,1.85),random(0,5),random(.22,.86)]);
+    const heatMap=[];
+    for(let j=0;j<376;j++)for(let i=0;i<400;i++){
+        const u=(i-200)/140,v=(170-j)/140;
+        const edge=Math.abs(v-.054*u*u)-.51*(1-Math.abs(u)**1.65);
+        if(edge<-.235||edge>.72)continue;
+        heatMap.push([j*400+i,i,j,edge,1.22-.53*v]);
+    }
+    let lastFire=-1;
+    function flames(t){
+        if(t-lastFire<.04)return;
+        lastFire=t;
+        const t1=Math.floor(61*t),t2=Math.floor(27*t);
+        for(let k=0;k<heatMap.length;k++){
+            const [index,i,j,d,b]=heatMap[k];
+            const q=field[((j+t2)&511)*512+(i&511)];
+            const u=(i+Math.floor(102*q))&511,v=(j+t1)&511;
+            const m=field[(v<<9)+u]+.41*(q-.5)+.57*(field[((2*v+t2)&511)*512+((2*u)&511)]-.5);
+            const f=Math.max(0,1.23-(.53-m)*4.55-Math.abs(d)*(d<0?10:4*b));
+            const rim=Math.max(0,1-Math.abs(d)*14);
+            const a=4*index, h=f+rim*.8;
+            blaze.data[a]=255;blaze.data[a+1]=37+111*h;blaze.data[a+2]=6+38*h*h;
+            blaze.data[a+3]=Math.min(245,h*201)*Math.min(1,i/20,(399-i)/20,j/20,(375-j)/20);
+        }
+        hot.putImageData(blaze,0,0);
+    }
+    const stormLayer=ctx.createPattern(atlas,'repeat'),fogLayer=ctx.createPattern(fog,'repeat');
+    const motes=Array.from({length:246},()=>[random(-4,4),random(0,7),random(.16,.85)]);
     return t=>{
-        const w=surface.width,h=surface.height;
-        const s=Math.min(w*(w < h ? .45 : .36),h*.65);
-        const lid=(w < h ? .53 : .45)+.009*Math.sin(1.8*t);
-        ctx.setTransform(s,0,0,-s,w/2,h/2);
-        ctx.fillStyle='#060306';
-        ctx.fillRect(-w/s,-h/s,2*w/s,2*h/s);
-        glow(ctx,0,0,1.75,['#ff940e','#cc3202','#541005','#180507','#14030a00']);
+        const w=surface.width,h=surface.height,[s,cy]=framing(w,h);
+        const ox=w*.5-.036*s*Math.sin(.32*t),oy=h*cy+.021*s*Math.cos(.36*t);
+        ctx.setTransform(s,0,0,s,ox,oy);
+        const roll=(layer,scale,offset,rise)=>{
+            ctx.save();
+            ctx.translate(offset,rise);
+            ctx.scale(scale/512,scale/512);
+            ctx.fillStyle=layer===atlas ? stormLayer : fogLayer;
+            ctx.fillRect((-ox/s-offset)*512/scale-1,(-oy/s-rise)*512/scale-1,w/s*512/scale+2,h/s*512/scale+2);
+            ctx.restore();
+        };
+        roll(atlas,3.72,t*.04,-.3);
+        ctx.globalAlpha=.37;
+        roll(fog,3.4,-t*.05,-.1*t);
+        ctx.globalAlpha=1;
+        glow(ctx,0,2.65,3.35,['#f36f27a0','#852e1144','#29100000']);
+        glow(ctx,0,0,1.74,['#ff890bff','#d53701c3','#a71b064d','#71140000']);
+        ctx.save();
+        ctx.translate(x*.018,-.026*Math.sin(2.1*t)-y*.022);
+        ctx.save();
+        ctx.beginPath();ctx.moveTo(-1,-.054);
+        ctx.quadraticCurveTo(0,-.96,1,-.054);
+        ctx.quadraticCurveTo(0,1.07,-1,-.054);
+        ctx.closePath();ctx.clip();
+        glow(ctx,0,0,1.3,['#ffeeb3','#ffbc43','#ce4004','#541301']);
+        ctx.translate(.442*x,-.193*y);
+        ctx.scale(.582*(1-.15*x*x),.58*(1-.05*y*y));
+        ctx.drawImage(iris,-1,-1,2,2);
+        glow(ctx,0,0,1.2,['#ffde6e00','#ffd56c00','#ff922745','#ff841600']);
+        const width=(.367+.03*Math.sin(t*1.9))*(1-focus*.34);
+        ctx.fillStyle='#060307';
+        ctx.shadowColor='#ffffc0';ctx.shadowBlur=s*.051;
+        ctx.beginPath();ctx.moveTo(0,.742);
+        ctx.quadraticCurveTo(width,0,0,-.742);
+        ctx.quadraticCurveTo(-width,0,0,.742);ctx.fill();
+        ctx.shadowBlur=0;
+        glow(ctx,-.113-.03*x,-.27,.09,['#fff8dbf0','#ffe3aa39','#fff0bb00']);
+        ctx.restore();
+        flames(t);
+        ctx.drawImage(flame,-200/140,-170/140,400/140,376/140);
+        ctx.restore();
+        ctx.imageSmoothingQuality='high';
+        ctx.drawImage(citadel,-1.92,-1.92,3.84,6.4);
+        ctx.imageSmoothingQuality='low';
         ctx.globalCompositeOperation='lighter';
-        motes.forEach(([u,v,k])=>{
-            const a=u+.085*Math.sin(t+v*50);
-            const b=(v+t*k)%5-2.5;
-            glow(ctx,a,b,k*.026,['#ffbd68','#ee390945','#ee390900']);
-        });
-        for(let i=0;i<180;i++){
-            const u=(i%90)/45-1;
-            const v=.11*u*u+(i<90?1:-1)*lid*(1-Math.pow(Math.abs(u),1.72));
-            const wave=.5+.5*Math.sin(i*209.33+3*t+2*Math.sin(9*u-t*4));
-            const len=(.07+.26*wave)*(i<90?1:-.62);
-            const wind=.09*Math.sin(i*.7+t*4)+.1*u;
-            const fire=ctx.createLinearGradient(u,v,u+wind,v+len);
-            fire.addColorStop(0,'#ff6e0f7a');
-            fire.addColorStop(.55,'#f92d052c');
-            fire.addColorStop(1,'#fe390200');
-            ctx.fillStyle=fire;
-            ctx.beginPath();
-            ctx.moveTo(u-.06,v);
-            ctx.quadraticCurveTo(u+wind-.08,v+len*.6,u+wind,v+len);
-            ctx.quadraticCurveTo(u+wind+.08,v+len*.48,u+.06,v);
-            ctx.fill();
+        glow(ctx,0,0,1.76,['#ff5a0300','#ff570311','#ff590735','#ff560000']);
+        for(const [u,v,k] of motes){
+            const a=u+.085*Math.sin(t+v*50), b=3.95-((v+t*k*.61)%7);
+            if(a*a+b*b>.36)glow(ctx,a,b,k*.029,['#ffe6a4','#ff551689','#ee390900']);
         }
         ctx.globalCompositeOperation='source-over';
-        ctx.lineWidth=.015;
-        ctx.strokeStyle='#ffd67c';
-        ctx.beginPath();
-        ctx.moveTo(-1,.11);
-        ctx.quadraticCurveTo(0,2*lid-.11,1,.11);
-        ctx.quadraticCurveTo(0,-2*lid-.11,-1,.11);
-        ctx.closePath();
-        ctx.stroke();
-        ctx.save();
-        ctx.clip();
-        glow(ctx,0,0,1.1,['#ff8218','#a82604','#320305']);
-        ctx.translate(x*.43,y*.19+.02*x*x);
-        ctx.scale(lid*1.09,lid*1.09);
-        ctx.drawImage(iris,-1,-1,2,2);
-        const width=(.48+.04*Math.sin(t*1.9))*(1-focus*.34);
-        ctx.fillStyle='#070308';
-        ctx.shadowColor='#fff3a1';
-        ctx.shadowBlur=s*.042;
-        ctx.beginPath();
-        ctx.moveTo(0,.79);
-        ctx.quadraticCurveTo(width,0,0,-.79);
-        ctx.quadraticCurveTo(-width,0,0,.79);
-        ctx.fill();
-        ctx.shadowBlur=0;
-        glow(ctx,-.19,.29,.09,['#fff8dbe0','#ffe3aa39','#fff0bb00']);
-        ctx.restore();
+        ctx.globalAlpha=.32;
+        roll(fog,3.6,t*.15,1.1-.05*t);
+        ctx.globalAlpha=1;
+        ctx.setTransform(w,0,0,h,0,0);
+        glow(ctx,.5,.5,.73,['#00000000','#00000000','#0301083b','#010006da']);
     };
 }
-
 let draw,gl,backup;
 function initialise(){
     try {
