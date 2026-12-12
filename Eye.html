@@ -254,7 +254,7 @@ void main(){
         col=watcher(live,t,flare,col);
     }
     // The tower map is premultiplied and mipmapped to keep its fine spires sharp.
-    vec2 st=vec2(.5+p.x/3.84,(1.92-p.y)/6.4);
+    vec2 st=vec2(.5+p.x/3.84,(1.92-p.y)/8.);
     vec4 tower=texture(keep,st);
     float coverage=step(abs(p.x),1.918)*step(p.y,1.917);
     if(coverage*tower.a>0.){
@@ -290,7 +290,7 @@ void main(){
 // The citadel is a mesh of tapered ribs, blades, galleries and fluted stone.
 // Rasterise the fixed camera view once with a depth buffer for both renderers.
 function forge(){
-    const W=1152,H=1920,U=300, tau=2*Math.PI;
+    const W=1152,H=2400,U=300, tau=2*Math.PI;
     const layer=document.createElement('canvas');
     layer.width=W; layer.height=H;
     const c=layer.getContext('2d'), im=c.createImageData(W,H);
@@ -414,7 +414,9 @@ function forge(){
 
 const citadel=forge();
 function framing(w,h){
-    const scale=Math.min(w*.328,h*.243);
+    // Ease back in portrait, keeping the lower end of the keep below the frame.
+    const portrait=Math.max(0,Math.min(1,(1-w/h)/.38));
+    const scale=Math.max(h*.111,Math.min(w*.328,h*.243)*(1-.14*portrait));
     return [scale,Math.max(.345,1.76*scale/h)];
 }
 const canvas = document.querySelector('canvas');
@@ -487,17 +489,24 @@ function search(){
 
 // A pressure pulse heats the rim first. Hot gas continues climbing after
 // the first flash, so the smoke and trailing flames crest a little later.
-let burst=0, afterglow=0, flow=2.14, ignition=random(3.3,4.9), strength=1;
+let burst=0, afterglow=0, flow=2.14, ignition=random(1.6,2.7), strength=1;
+let touchHeat=0, risingHeat=0;
 function advanceFire(dt){
-    if(reduced.matches){burst=afterglow=0;flow+=dt*.18;return}
-    if(clock>ignition+3.4){
-        ignition=clock+random(3.8,10.2);
-        strength=random(.79,1.14);
+    if(reduced.matches){burst=afterglow=touchHeat=risingHeat=0;flow+=dt*.18;return}
+    if(clock>ignition+3.1){
+        ignition=clock+random(.4,2.9);
+        strength=random(.9,1.12);
     }
     const age=clock-ignition;
     const envelope=a=>a<0?0:strength*(1-Math.exp(-19*a))*Math.exp(-1.46*a)*(1.21+.11*Math.sin(a*16));
-    burst=envelope(age);
-    afterglow=envelope(age-.24);
+    // Respond once to the press, then sustain extra heat while tracking it.
+    // The upper plume follows the rim and cools gradually after release.
+    const locked=held!==null;
+    touchHeat+=((locked?1:0)-touchHeat)*(1-Math.exp(-(locked?16:4)*dt));
+    risingHeat+=(touchHeat-risingHeat)*(1-Math.exp(-5*dt));
+    const rush=Math.max(0,touchHeat-risingHeat);
+    burst=Math.min(1.29,envelope(age)+.22*touchHeat+.42*rush);
+    afterglow=Math.min(1.29,envelope(age-.24)+.24*risingHeat+.19*rush);
     flow+=dt*(1+1.72*burst);
 }
 
@@ -846,7 +855,7 @@ function paint2D(surface){
         ctx.drawImage(flame,-200/140,-222/140,400/140,376/140);
         ctx.restore();
         ctx.imageSmoothingQuality='high';
-        ctx.drawImage(citadel,-1.92,-1.92,3.84,6.4);
+        ctx.drawImage(citadel,-1.92,-1.92,3.84,8);
         ctx.imageSmoothingQuality='low';
         ctx.globalCompositeOperation='lighter';
         glow(ctx,0,0,1.76,['#ff5a0300','#ff570311','#ff590735','#ff560000']);
