@@ -49,7 +49,7 @@ vec3 heat(float a){
 }
 
 uniform sampler2D keep;
-uniform vec2 frame;
+uniform vec3 frame;
 
 // A turbulent cloud bank with a silver edge and warm light under its folds.
 float storm(vec2 q,float t){
@@ -240,8 +240,9 @@ void main(){
     float t=time;
     vec2 uv=gl_FragCoord.xy/res;
     vec2 p=(gl_FragCoord.xy-res*vec2(.5,1.-frame.y))/frame.x;
-    vec2 drift=vec2(.036*sin(.32*t),.021*cos(.36*t));
-    p*=1.+.008*sin(.51*t);
+    bool portrait=res.y>res.x;
+    vec2 drift=vec2(portrait?frame.z:.036*sin(.32*t),.021*cos(.36*t));
+    if(!portrait) p*=1.+.008*sin(.51*t);
     float flare=1.+.046*sin(3.1*t)+.033*sin(7.14*t)+.021*cos(11.*t)+.13*press+.22*burn.x;
     vec3 col=sky(p+drift*.22,t);
     p+=drift;
@@ -254,7 +255,7 @@ void main(){
         col=watcher(live,t,flare,col);
     }
     // The tower map is premultiplied and mipmapped to keep its fine spires sharp.
-    vec2 st=vec2(.5+p.x/3.84,(1.92-p.y)/8.);
+    vec2 st=vec2(.5+p.x/3.84,(1.92-p.y)/11.);
     vec4 tower=texture(keep,st);
     float coverage=step(abs(p.x),1.918)*step(p.y,1.917);
     if(coverage*tower.a>0.){
@@ -290,7 +291,7 @@ void main(){
 // The citadel is a mesh of tapered ribs, blades, galleries and fluted stone.
 // Rasterise the fixed camera view once with a depth buffer for both renderers.
 function forge(){
-    const W=1152,H=2400,U=300, tau=2*Math.PI;
+    const W=1152,H=3300,U=300, tau=2*Math.PI;
     const layer=document.createElement('canvas');
     layer.width=W; layer.height=H;
     const c=layer.getContext('2d'), im=c.createImageData(W,H);
@@ -373,7 +374,7 @@ function forge(){
             if(rnd()>.49) radial(a+.056,[[y-.152,.944,.012,.015],[y-.04,.945,.012,.015],[y,.945,0,0]],4,.25,.22+rnd()*.65);
         }
         if(i%7===0){
-            radial(a,[[-5.3,1.34,.22,.11],[-4.4,1.21,.19,.088],[-3.92,1.16,.18,.07],[-3.6,1.32,.22,.11],[-3.44,1.29,.21,.108],[-3.17,1.15,.104,.065],[-2.45,1.11,.055,.033],[-2.21,1.14,.001,.001]],6,.72);
+            radial(a,[[-5.85,1.17,.12,.07],[-5.3,1.23,.20,.11],[-4.4,1.21,.19,.088],[-3.92,1.16,.18,.07],[-3.6,1.32,.22,.11],[-3.44,1.29,.21,.108],[-3.17,1.15,.104,.065],[-2.45,1.11,.055,.033],[-2.21,1.14,.001,.001]],6,.72);
             radial(a,[[-3.95,1.48,.009,.008],[-3.58,1.51,.11,.082],[-3.43,1.51,.11,.07],[-3.08,1.47,.045,.035],[-2.74,1.49,0,0]],5,.78);
         }
     }
@@ -408,16 +409,39 @@ function forge(){
     // A central iron finial hides the join between the two castings.
     radial(Math.PI/2,[[-2.22,1.27,.01,.01],[-1.87,1.34,.255,.294],[-1.62,1.36,.21,.25],[-1.48,1.35,.18,.15],[-1.33,1.31,.12,.066],[-.96,1.27,.001,.001]],8,.78);
     radial(Math.PI/2,[[-2.31,1.46,0,0],[-1.85,1.571,.05,.054],[-1.58,1.55,.049,.04],[-1.24,1.401,.025,.02],[-1.13,1.33,.001,.001]],6,1.2);
+    // A lower gallery and fluted shaft remain visible on tall phones.
+    band([[-8.4,.94],[-6.2,1.05],[-5.1,1.1],[-4.83,1.09]],56,.52);
+    for(const y of [-4.87,-5.06,-5.26,-6.32,-6.46]){
+        band([[y-.074,1.06],[y-.018,1.21],[y,1.21],[y+.038,1.08]],56,.88);
+    }
+    for(let i=0;i<56;i++){
+        const a=tau*i/56;
+        radial(a,[[-8.2,1.01,.057,.031],[-6.24,1.105,.076,.028],[-5.23,1.15,.077,.034],[-4.86,1.11,.065,.04]],6,.87);
+        if(i%4===0) radial(a,[[-8.1,1.08,.115,.06],[-6.4,1.195,.118,.072],[-5.21,1.23,.139,.081],[-4.94,1.195,.07,.054]],6,.84);
+        if(i%2===1) for(const y of [-5.42,-5.77,-6.78]){
+            if(rnd()>.45) radial(a+.056,[[y-.19,1.081,.025,.017],[y-.052,1.096,.022,.017],[y,1.1,0,0]],4,.19,.2+.64*rnd());
+        }
+    }
     return finish();
-    function finish(){c.putImageData(im,0,0);return layer}
+    function finish(){
+        // Measure opaque pixels to exclude the transparent border and account
+        // for the slight perspective offset of the left and right buttresses.
+        let left=W, right=0;
+        for(let row=0;row<H;row++){
+            const start=row*W*4+3;
+            for(let i=0;i<left;i++) if(data[start+4*i]){left=i;break}
+            for(let i=W-1;i>=right;i--) if(data[start+4*i]){right=i+1;break}
+        }
+        c.putImageData(im,0,0);
+        return {layer,span:(right-left)/U,centre:(left+right-W)/(2*U)};
+    }
 }
 
 const citadel=forge();
 function framing(w,h){
-    // Ease back in portrait, keeping the lower end of the keep below the frame.
-    const portrait=Math.max(0,Math.min(1,(1-w/h)/.38));
-    const scale=Math.max(h*.111,Math.min(w*.328,h*.243)*(1-.14*portrait));
-    return [scale,Math.max(.345,1.76*scale/h)];
+    if(h>w) return [w*(2/3)/citadel.span,.345,citadel.centre];
+    const scale=h*.243;
+    return [scale,1.76*scale/h,0];
 }
 const canvas = document.querySelector('canvas');
 const clamp = (x, limit=1) => Math.max(-limit, Math.min(limit, x));
@@ -430,8 +454,8 @@ function track(ev) {
     if (!ev.isPrimary || (held===null && ev.pointerType==='touch')) return;
     if (held!==null && held!==ev.pointerId) return;
     const box=canvas.getBoundingClientRect();
-    const dx=2*(ev.clientX-box.left)/box.width-1;
-    const cy=framing(box.width,box.height)[1];
+    const [scale,cy,cx]=framing(box.width,box.height);
+    const dx=2*(ev.clientX-box.left+scale*cx)/box.width-1;
     const vertical=cy-(ev.clientY-box.top)/box.height;
     const dy=vertical/(vertical<0 ? 1-cy : cy);
     // A small movement near the eye should still be visible.
@@ -577,8 +601,8 @@ function atmosphere(){
         if(layer.width!==w||layer.height!==h){layer.width=w;layer.height=h}
         g.setTransform(1,0,0,1,0,0);
         g.clearRect(0,0,w,h);
-        const [s,cy]=framing(w,h), top=h*cy/s, floor=top-h/s, width=w/(2*s)+.36;
-        g.setTransform(s,0,0,-s,w/2-.036*s*Math.sin(.32*t),h*cy+.021*s*Math.cos(.36*t));
+        const [s,cy,cx]=framing(w,h), top=h*cy/s, floor=top-h/s, width=w/(2*s)+.36;
+        g.setTransform(s,0,0,-s,w/2-s*(h>w ? cx : .036*Math.sin(.32*t)),h*cy+.021*s*Math.cos(.36*t));
         if(fresh){
             fresh=false;
             for(let i=0;i<45;i++){
@@ -676,14 +700,14 @@ function webgl(gl){
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
-    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,citadel);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,citadel.layer);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.uniform1i(location('keep'),1);
     return t=>{
-        gl.uniform2f(frame,...framing(canvas.width,canvas.height));
+        gl.uniform3f(frame,...framing(canvas.width,canvas.height));
         gl.viewport(0,0,canvas.width,canvas.height);
         gl.uniform2f(res,canvas.width,canvas.height);
         gl.uniform1f(time,t);
@@ -832,8 +856,8 @@ function paint2D(surface){
     }
     const stormLayer=ctx.createPattern(atlas,'repeat'),fogLayer=ctx.createPattern(fog,'repeat');
     return t=>{
-        const w=surface.width,h=surface.height,[s,cy]=framing(w,h);
-        const ox=w*.5-.036*s*Math.sin(.32*t),oy=h*cy+.021*s*Math.cos(.36*t);
+        const w=surface.width,h=surface.height,[s,cy,cx]=framing(w,h);
+        const ox=w*.5-s*(h>w ? cx : .036*Math.sin(.32*t)),oy=h*cy+.021*s*Math.cos(.36*t);
         ctx.setTransform(s,0,0,s,ox,oy);
         const roll=(layer,scale,offset,rise)=>{
             ctx.save();
@@ -855,7 +879,7 @@ function paint2D(surface){
         ctx.drawImage(flame,-200/140,-222/140,400/140,376/140);
         ctx.restore();
         ctx.imageSmoothingQuality='high';
-        ctx.drawImage(citadel,-1.92,-1.92,3.84,8);
+        ctx.drawImage(citadel.layer,-1.92,-1.92,3.84,11);
         ctx.imageSmoothingQuality='low';
         ctx.globalCompositeOperation='lighter';
         glow(ctx,0,0,1.76,['#ff5a0300','#ff570311','#ff590735','#ff560000']);
