@@ -1,1 +1,200 @@
-//
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Playing Card Bingo</title>
+<style>
+*{box-sizing:border-box}
+:root{--gold:#ffcf50;--white:#fff9e9;--ink:#102d34;--w:min(24vw,24vh,214px)}
+body{margin:0;background:radial-gradient(ellipse at 50% 42%,#107065,#07483f 57%,#032e2e);color:var(--white);font:600 17px 'Trebuchet MS',sans-serif;text-align:center;min-height:100svh}
+body:before{content:"";position:fixed;inset:0;opacity:.12;pointer-events:none;background:url("data:image/svg+xml,%3Csvg viewBox='0 0 160 160' width='160' height='160' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.86' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath filter='url(%23f)' opacity='.95' d='M0 0h160v160H0z'/%3E%3C/svg%3E")}
+main{position:relative;max-width:1050px;margin:auto;padding:clamp(22px,4vh,54px) 16px 28px}
+button{font:inherit;cursor:pointer;border:0;border-radius:50px;background:#ffffff0b;color:inherit;padding:11px 19px;box-shadow:inset 0 0 0 1px #ffffff52;transition:filter .15s,transform .15s}
+button:hover:enabled{filter:brightness(1.13);transform:translateY(-2px)}
+button:active:enabled{transform:translateY(2px)}
+button:disabled{opacity:.48;cursor:default}
+button:focus-visible{outline:3px solid #ffeb98;outline-offset:5px}
+nav{display:flex;justify-content:space-between;position:absolute;inset:34px 26px auto;font-size:15px}
+nav span{border:1.6px solid;border-radius:50%;display:inline-block;width:19px;margin-right:5px}
+h1{margin:0 auto;width:fit-content;font:1000 min(16vw,clamp(62px,11vh,108px))/1 'Arial Black',sans-serif;letter-spacing:-.055em;transform:rotate(-3deg);text-shadow:0 .045em #db8e28,0 .09em #072d2b;color:var(--gold)}
+h1 small,.label{display:block;font:900 13px/1.3 'Trebuchet MS',sans-serif;letter-spacing:.19em;text-transform:uppercase}
+h1 small{font-size:.19em;color:var(--white);text-shadow:0 2px #00332e;letter-spacing:.25em}
+h1:before,h1:after{content:"✦";font:normal .38em Georgia;position:absolute;left:-1.2em;top:41%;text-shadow:14px -23px var(--white);color:var(--gold)}
+h1:after{left:auto;right:-1.2em;transform:rotate(180deg)}
+.table{display:flex;align-items:center;justify-content:center;margin:3vh auto 0;gap:2vw}
+.stat{width:130px;color:#b7dfd1}
+.stat strong{display:block;color:var(--white);font:900 clamp(32px,5vh,54px)/1.25 'Arial Black',sans-serif;letter-spacing:-.04em}
+.stage{height:calc(var(--w)*1.83);width:calc(var(--w)*2.1);display:grid;place-items:center;isolation:isolate}
+.card{grid-area:1/1;width:var(--w);aspect-ratio:5/7;border-radius:7%;background:var(--white);box-shadow:0 3px 0 #cec4aa,0 8px 18px #001d2270;position:relative;display:grid;place-items:center;font-size:var(--w)}
+.back:before{content:"";position:absolute;inset:4% 5.5%;border-radius:5%;background:repeating-linear-gradient(45deg,#fff4c94a 0 1px,transparent 1px .075em),repeating-linear-gradient(-45deg,#fff4c94a 0 1px,transparent 1px .075em),#ce3946;outline:2px solid #b72939;outline-offset:2px;box-shadow:inset 0 0 0 4px #ce3946,inset 0 0 0 6px #ffe8be}
+.back:after{content:"♠";position:relative;color:#cc3444;background:var(--white);font:normal .48em/1.22 Georgia;border-radius:50%;width:1.22em;box-shadow:0 0 0 4px #cf3342,0 0 0 6px #ffe6b8}
+.back:first-child{transform:translate(-40%,8%) rotate(-19deg)}
+.back:nth-child(2){transform:translate(40%,8%) rotate(19deg)}
+.rolling .back{animation:shuffle .6s ease-in-out infinite}
+.rolling .back:nth-child(2){animation-delay:-.2s}
+.rolling .back:last-child{animation-delay:-.4s}
+@keyframes shuffle{0%,100%{transform:translateX(-43%) rotate(-17deg);z-index:0}50%{transform:translateX(43%) rotate(17deg);z-index:2}75%{z-index:3}}
+.face{color:var(--ink);animation:deal .24s ease-out}
+@keyframes deal{from{transform:scale(.78) rotateY(70deg)}}
+.red{color:#d42b40!important}
+.face b{font:normal .77em Georgia}
+.face span{position:absolute;top:5%;left:7%;font:900 .21em/.95 Arial}
+.face span:last-child{inset:auto 7% 5% auto;transform:rotate(180deg)}
+#status{margin:1.8vh 0 2.8vh;font-size:clamp(18px,2.7vh,27px)}
+.actions{display:flex;justify-content:center;gap:15px}
+.primary,.claim{background:var(--gold);color:#382b16;font:900 clamp(21px,3vh,28px) 'Arial Black',sans-serif;padding:14px 30px;min-width:clamp(150px,20vw,230px);box-shadow:0 5px #ce8422,0 9px 14px #001f2259}
+.claim{background:#ec5260;color:white;box-shadow:0 5px #a42539,0 9px 14px #001f2259}
+footer{max-width:670px;margin:4vh auto 0;border-top:1px solid #ffffff38;padding-top:2.4vh;color:#b7dfd1}
+#recent{display:flex;justify-content:center;gap:10px;margin-top:14px}
+.tile{background:var(--white);border-radius:8px;color:var(--ink);font:bold 25px/1.8 Arial;min-width:0;padding:0 10px;box-shadow:0 2px #001d2233}
+.empty{border:2px dashed #ffffff35;background:transparent;width:59px;height:48px;box-shadow:none}
+dialog{color:var(--ink);background:var(--white);border:0;border-radius:24px;width:min(610px,94vw);padding:26px;max-height:94svh;box-shadow:0 24px 60px #00141780}
+dialog::backdrop{background:#001e20cf}
+dialog h2{margin:0;font:900 30px 'Arial Black',sans-serif}
+dialog p,ol{font-weight:500;line-height:1.5}
+ol{text-align:left;padding-left:24px}li{padding:5px}
+dialog button{background:#15564d;color:white}
+#history{display:grid;grid-template-columns:repeat(auto-fit,minmax(72px,1fr));gap:8px;max-height:48svh;overflow:auto;padding:3px;margin-bottom:20px;background:#e3dfce;border-radius:10px}
+#history small{display:block;font:600 12px Arial;color:#55706d;padding-top:5px}
+#win{background:transparent;color:white;box-shadow:none;width:100%;max-width:none;overflow:hidden}
+#win h2{font-size:min(18vw,140px);color:var(--gold);text-shadow:0 6px #d88323;transform:rotate(-5deg);margin-bottom:35px}
+canvas{position:fixed;inset:0;pointer-events:none;z-index:-1}
+[hidden]{display:none!important}
+@media(max-width:720px){
+:root{--w:min(30vw,24vh)}
+nav{position:static;font-size:13px;margin-bottom:20px}nav button{padding:9px 12px}
+.table{gap:0}.stat{width:18vw}.stat .label{font-size:10px;letter-spacing:.06em}
+.stage{width:60vw}.tile{font-size:20px;padding:0 6px}
+.primary,.claim{min-width:120px;padding:14px 23px}
+dialog{padding:18px}#history{grid-template-columns:repeat(auto-fit,minmax(58px,1fr))}
+}
+@media(prefers-reduced-motion:reduce){.rolling .back,.face{animation:none}}
+</style>
+<main>
+<nav><button id="help"><span>?</span> How to play</button><button id="restart" hidden>↻ New Game</button></nav>
+<h1><small>Playing Card</small>BINGO</h1>
+<section class="table">
+<div class="stat"><strong id="count">0</strong><div class="label">Called</div></div>
+<div class="stage" aria-hidden="true"></div>
+<div class="stat"><strong id="left">52</strong><div class="label">Left</div></div>
+</section>
+<div id="status" role="status">Pick five cards each to get started.</div>
+<div class="actions">
+<button class="primary" id="start">New Game</button>
+<button class="primary" id="roll" hidden>Roll</button>
+<button class="claim" id="bingo" hidden>Bingo!</button>
+</div>
+<footer><div class="label">Last five calls</div><div id="recent"></div></footer>
+</main>
+<dialog id="rules"><h2>How to play</h2><ol>
+<li>Remove the jokers. Give each player five random cards and lay them face up in a row.</li>
+<li>Tap New Game, then Roll. After three seconds, flip over any card matching both the rank and suit shown. Roll again when everyone’s ready.</li>
+<li>When all five are face down, shout “Bingo!” Tap Bingo! and check all five against the calls. Choose False to keep playing or True to celebrate.</li>
+<li>Deal fresh cards and tap Next Game for a new round.</li></ol><button onclick="this.parentElement.close()">Got it</button></dialog>
+<dialog id="reset"><h2>Start over?</h2><p>This clears all calls from this round.</p><div class="actions"><button onclick="this.closest('dialog').close()">Keep playing</button><button id="confirm">New Game</button></div></dialog>
+<dialog id="check"><h2>Check bingo</h2><p>Called in order, first to last. Are all five here?</p><div id="history"></div><div class="actions"><button class="claim" id="no">False</button><button class="primary" id="yes">True</button></div></dialog>
+<dialog id="win"><canvas></canvas><h2>BINGO!</h2><button class="primary" id="next" hidden>Next Game</button></dialog>
+<script>
+const $=s=>document.querySelector(s), suits=['♠','♥','♦','♣'], names=['Spades','Hearts','Diamonds','Clubs'];
+const ranks=['A',2,3,4,5,6,7,8,9,10,'J','Q','K'];
+const backs='<div class="card back"></div>'.repeat(3);
+let deck=[],calls=[];
+const rank=i=>ranks[i%13], suit=i=>suits[Math.floor(i/13)], color=i=>i>=13&&i<39?'red':'';
+function tile(i,num=''){
+ return '<div class="tile '+color(i)+'">'+num+rank(i)+suit(i)+'</div>';
+}
+function render(){
+ $('#count').textContent=calls.length;
+ $('#left').textContent=52-calls.length;
+ $('#recent').innerHTML=calls.slice(-5).map(i=>tile(i)).join('')+'<div class="tile empty"></div>'.repeat(Math.max(0,5-calls.length));
+ $('.stage').innerHTML=backs;
+ if(!calls.length)return;
+ const i=calls.at(-1),corner='<span>'+rank(i)+'<br>'+suit(i)+'</span>';
+ $('.stage').innerHTML='<div class="card face '+color(i)+'">'+corner+'<b>'+suit(i)+'</b>'+corner+'</div>';
+ $('#status').textContent=({A:'Ace',K:'King',Q:'Queen',J:'Jack'}[rank(i)]||rank(i))+' of '+names[Math.floor(i/13)];
+}
+function start(){
+ deck=Array.from({length:52},(_,i)=>i);
+ for(let i=51;i>0;i--){
+  const j=Math.floor(Math.random()*(i+1));
+  [deck[i],deck[j]]=[deck[j],deck[i]];
+ }
+ calls=[];
+ render();
+ $('#start').hidden=true;
+ $('#restart').hidden=$('#roll').hidden=$('#bingo').hidden=false;
+ $('#roll').disabled=false;
+ $('#roll').textContent='Roll';
+ $('#bingo').disabled=true;
+ $('#status').textContent='Deck shuffled. Ready to roll!';
+ $('#roll').focus();
+}
+$('#start').onclick=start;
+$('#help').onclick=()=>$('#rules').showModal();
+$('#restart').onclick=()=>$('#reset').showModal();
+$('#confirm').onclick=()=>{$('#reset').close();start()};
+$('#roll').onclick=()=>{
+ if(!deck.length||$('#roll').disabled)return;
+ $('#roll').disabled=$('#restart').disabled=$('#bingo').disabled=$('#help').disabled=true;
+ $('.stage').innerHTML=backs;
+ $('.stage').classList.add('rolling');
+ $('#status').textContent='Shuffling…';
+ setTimeout(()=>{
+  $('.stage').classList.remove('rolling');
+  calls.push(deck.pop());
+  render();
+  $('#restart').disabled=$('#bingo').disabled=$('#help').disabled=false;
+  $('#roll').disabled=!deck.length;
+  if(!deck.length)$('#roll').textContent='All called';
+ },3000);
+};
+$('#bingo').onclick=()=>{
+ $('#history').innerHTML=calls.map((i,n)=>tile(i,'<small>'+(n+1)+'</small>')).join('');
+ $('#check').showModal();
+ $('#history').scrollTop=0;
+};
+$('#no').onclick=()=>$('#check').close();
+$('#win').oncancel=e=>e.preventDefault();
+$('#next').onclick=()=>{$('#win').close();start()};
+$('#yes').onclick=()=>{
+ $('#check').close();
+ $('#next').hidden=true;
+ $('#win').showModal();
+ celebrate();
+ setTimeout(()=>{$('#next').hidden=false;$('#next').focus()},5000);
+};
+function celebrate(){
+ const canvas=$('canvas'),ctx=canvas.getContext('2d'),rand=Math.random;
+ const w=canvas.width=innerWidth,h=canvas.height=innerHeight;
+ const quiet=matchMedia('(prefers-reduced-motion: reduce)').matches;
+ const begin=performance.now(), sparks=[];
+ let burst=0;
+ function frame(now){
+  const t=(now-begin)/1000;
+  if(t>=5){ctx.clearRect(0,0,w,h);return;}
+  if(quiet && burst)return; if(t>=burst&&t<4.2){
+   const x=w*(.1+.8*rand()),y=h*(.12+.66*rand()),hue=360*rand();
+   for(let i=0;i<78;i++){
+    const a=i*2.4,v=(.25+rand())*Math.min(w,h)*.3;
+    sparks.push({x,y,t,dx:Math.cos(a)*v,dy:Math.sin(a)*v,c:'hsl('+(hue+rand()*55)+' 100% 72%)'});
+   }
+   burst=t+.26;
+  }
+  ctx.clearRect(0,0,w,h);
+  for(const p of sparks){
+   const age=t-p.t;
+   if(age>1.2)continue;
+   const r=quiet ? .58:1-Math.exp(-2*age);
+   const x=p.x+p.dx*r,y=p.y+p.dy*r+(quiet?0:105*age*age);
+   ctx.globalAlpha=quiet ? .65:Math.min(1,1.2-age);
+   ctx.fillStyle=p.c;
+   ctx.fillRect(x,y,4,4);
+   if(quiet||rand()>.93){ctx.font='19px Georgia';ctx.fillText('✦',x-6,y+9)}
+  }
+  requestAnimationFrame(frame);
+ }
+ requestAnimationFrame(frame);
+}
+render();
+</script>
+</html>
